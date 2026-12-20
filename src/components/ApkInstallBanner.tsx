@@ -13,7 +13,7 @@ declare global {
 }
 
 const DISMISS_KEY = 'sikanda-apk-offer-dismissed-v1';
-const FALLBACK_APK = 'https://453-official.github.io/SiKANDA-45-3/apk/SiKANDA-45-3-v1.2.apk';
+const FALLBACK_APK = 'https://453-official.github.io/SiKANDA-45-3/apk/SiKANDA-45-3-v1.4.apk';
 
 export function ApkInstallBanner() {
   const [visible, setVisible] = useState(false);
@@ -36,7 +36,9 @@ export function ApkInstallBanner() {
       window.addEventListener('sikanda-install-available', onAvailable);
       const timer = setTimeout(() => setVisible(true), 2500);
 
-      fetch(`${import.meta.env.BASE_URL}apk/version.json`)
+      // no-store + penanda waktu: jangan pernah memakai version.json lama dari cache,
+      // karena tautan APK versi sebelumnya bisa sudah tidak tersedia.
+      fetch(`${import.meta.env.BASE_URL}apk/version.json?t=${Date.now()}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
           if (j?.apkUrl) setApkUrl(j.apkUrl);
