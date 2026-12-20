@@ -64,7 +64,7 @@ export const THIRD_PARTY_LIBRARIES: ThirdPartyLibrary[] = [
   { name: 'react', version: '19.3.1', license: 'MIT' },
   { name: 'react-dom', version: '19.3.1', license: 'MIT' },
   { name: 'react-router-dom', version: '7.18.7', license: 'MIT' },
-  { name: 'xlsx', version: '0.18.5', license: 'Apache-2.0' }
+  { name: 'xlsx', version: '0.20.3', license: 'Apache-2.0' }
 ];
 
 export const THIRD_PARTY_LICENSES_NOTE =
