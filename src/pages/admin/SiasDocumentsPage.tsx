@@ -171,10 +171,10 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
                 </p>
               )}
               {mainAddress && (
-                <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>Alamat : {mainAddress}</p>
+                <p style={{ fontSize: '0.66em', lineHeight: 1.35, whiteSpace: 'nowrap' }}>Alamat : {mainAddress}</p>
               )}
               {(postalCode || snapshot.kop.phone) && (
-                <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>
+                <p style={{ fontSize: '0.66em', lineHeight: 1.35, whiteSpace: 'nowrap' }}>
                   {postalCode ? `Kode Pos ${postalCode}` : ''}
                   {postalCode && snapshot.kop.phone ? '. ' : ''}
                   {snapshot.kop.phone ? `Telp : ${snapshot.kop.phone}` : ''}

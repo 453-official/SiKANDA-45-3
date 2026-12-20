@@ -546,14 +546,14 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
       lines.push({ text: snapshot.kop.accreditation, bold: true, align: 'center', sizePt: 11 });
     }
     const { mainAddress, postalCode } = splitPostalCode(snapshot.kop.address);
-    if (mainAddress) lines.push({ text: `Alamat : ${mainAddress}`, align: 'center', sizePt: 10 });
+    if (mainAddress) lines.push({ text: `Alamat : ${mainAddress}`, align: 'center', sizePt: 9 });
     const addressLine2 = [
       postalCode ? `Kode Pos ${postalCode}` : '',
       snapshot.kop.phone ? `Telp : ${snapshot.kop.phone}` : ''
     ]
       .filter(Boolean)
       .join('. ');
-    if (addressLine2) lines.push({ text: addressLine2, align: 'center', sizePt: 10 });
+    if (addressLine2) lines.push({ text: addressLine2, align: 'center', sizePt: 9 });
     const contact = [
       snapshot.kop.email ? `Email : ${snapshot.kop.email}` : '',
       snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''

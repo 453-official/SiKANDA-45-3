@@ -157,6 +157,9 @@ describe('render badan dan snapshot', () => {
     expect(snap.kop.accreditation).toBe('TERAKREDITASI');
     expect(snap.kop.phone).toBe('0812 3456');
     const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
+    const docxObjs = snapshotToDocxLines(snap);
+    expect(docxObjs.find((line) => line.text === 'Alamat : Lamongan')?.sizePt).toBe(9);
+    expect(docxObjs.find((line) => line.text === 'Telp : 0812 3456')?.sizePt).toBe(9);
     expect(docxLines).toContain('NPSN : 12345678');
     expect(docxLines).toContain('TERAKREDITASI');
     expect(docxLines).toContain('Alamat : Lamongan');
