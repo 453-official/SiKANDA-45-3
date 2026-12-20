@@ -15,6 +15,7 @@ import {
   TextareaInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
 import { getClasses, getStudentAchievements, getStudentAttendanceRecords, getStudents } from '../../lib/api';
 import {
   parseDelimited,
@@ -96,6 +97,7 @@ export function StudentsPage() {
     const achievements = await getStudentAchievements().catch(() => [] as StudentAchievementRow[]);
     return { students, classes, achievements };
   }, []);
+  const canWrite = useAdminWriteAccess();
   const [search, setSearch] = useState('');
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -456,11 +458,15 @@ export function StudentsPage() {
         subtitle="Data master siswa. Perubahan tersimpan langsung di Supabase."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={openImport}>
-              <Upload className="h-4 w-4" /> Impor dari perangkat
-            </Button>
-            <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah siswa</Button>
-            <Button variant="danger" onClick={resetData}>Reset data</Button>
+            {canWrite && (
+              <>
+                <Button variant="secondary" onClick={openImport}>
+                  <Upload className="h-4 w-4" /> Impor dari perangkat
+                </Button>
+                <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah siswa</Button>
+                <Button variant="danger" onClick={resetData}>Reset data</Button>
+              </>
+            )}
           </div>
         }
       />
@@ -487,7 +493,7 @@ export function StudentsPage() {
             />
           </div>
 
-          {someSelected && (
+          {someSelected && canWrite && (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm">
               <span className="font-medium text-rose-800">{selectedIds.size} siswa dipilih</span>
               <Button variant="secondary" onClick={() => setSelectedIds(new Set())} disabled={deleteBusy}>Batal pilih</Button>
@@ -564,23 +570,31 @@ export function StudentsPage() {
                       </td>
                       <td className="py-2 text-right">
                         <div className="inline-flex items-center gap-1">
-                          <Button variant="ghost" onClick={() => pickPhoto(student)} loading={photoBusyId === student.id} aria-label={`Unggah foto ${student.full_name}`} title="Unggah foto">
-                            <Camera className="h-4 w-4" />
-                          </Button>
-                          {student.photo_path && (
-                            <Button variant="ghost" onClick={() => void removePhoto(student)} aria-label={`Hapus foto ${student.full_name}`} disabled={photoBusyId === student.id} className="text-rose-700 hover:bg-rose-50">
-                              <X className="h-4 w-4" />
-                            </Button>
+                          {canWrite && (
+                            <>
+                              <Button variant="ghost" onClick={() => pickPhoto(student)} loading={photoBusyId === student.id} aria-label={`Unggah foto ${student.full_name}`} title="Unggah foto">
+                                <Camera className="h-4 w-4" />
+                              </Button>
+                              {student.photo_path && (
+                                <Button variant="ghost" onClick={() => void removePhoto(student)} aria-label={`Hapus foto ${student.full_name}`} disabled={photoBusyId === student.id} className="text-rose-700 hover:bg-rose-50">
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </>
                           )}
                           <Button variant="ghost" onClick={() => setHistoryStudentId(student.id)} aria-label={`Riwayat ${student.full_name}`} title="Riwayat">
                             <History className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`} title="Ubah">
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" onClick={() => deleteStudents([student.id])} aria-label={`Hapus data secara permanen untuk ${student.full_name}`} disabled={deleteBusy} className="text-rose-700 hover:bg-rose-50">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {canWrite && (
+                            <>
+                              <Button variant="ghost" onClick={() => openForm(student)} aria-label={`Ubah ${student.full_name}`} title="Ubah">
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" onClick={() => deleteStudents([student.id])} aria-label={`Hapus data secara permanen untuk ${student.full_name}`} disabled={deleteBusy} className="text-rose-700 hover:bg-rose-50">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -639,7 +653,7 @@ export function StudentsPage() {
             </label>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={() => setForm(null)}>Batal</Button>
-              <Button type="submit" loading={busy}>Simpan</Button>
+              <Button type="submit" loading={busy} disabled={!canWrite}>Simpan</Button>
             </div>
           </form>
         )}

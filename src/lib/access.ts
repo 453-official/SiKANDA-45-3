@@ -114,6 +114,16 @@ export function hasAdminAccess(subject: AccessSubject): boolean {
 }
 
 /**
+ * Menulis data induk hanya untuk Administrator operasional (termasuk Super
+ * Administrator dan Admin Pengelola). Kategori staf lain hanya membaca;
+ * pencatatan presensi, persetujuan SIAS lewat RPC, dan Studio Desain tetap
+ * berjalan sesuai kewenangannya masing-masing.
+ */
+export function canWriteAdminData(subject: AccessSubject): boolean {
+  return subject.role === 'administrator';
+}
+
+/**
  * Path dianggap boleh bila persis sama dengan dasar yang diizinkan, atau berada
  * di bawahnya. Dasar '/admin' hanya cocok persis (dashboard), bukan seluruh area.
  */

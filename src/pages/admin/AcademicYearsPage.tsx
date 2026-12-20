@@ -14,6 +14,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
 import { getAcademicYears } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { academicYearDbPayload } from '../../lib/sharedDb';
@@ -33,6 +34,7 @@ const emptyForm: FormState = { id: null, name: '', semester: '1', start_date: ''
 
 export function AcademicYearsPage() {
   const { data, loading, error, reload } = useAsyncData(() => getAcademicYears(), []);
+  const canWrite = useAdminWriteAccess();
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -109,7 +111,7 @@ export function AcademicYearsPage() {
       <PageHeader
         title="Tahun Pelajaran"
         subtitle="Hanya satu tahun pelajaran yang dapat aktif pada satu waktu."
-        action={<Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah tahun</Button>}
+        action={canWrite ? <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah tahun</Button> : undefined}
       />
       <ErrorBanner message={error ?? formError} />
       {loading && <LoadingState />}
@@ -140,14 +142,16 @@ export function AcademicYearsPage() {
                       </td>
                       <td className="py-2 text-right">
                         <div className="flex justify-end gap-1">
-                          {!item.is_active && (
+                          {canWrite && !item.is_active && (
                             <Button variant="ghost" onClick={() => activate(item.id)}>
                               <CheckCircle2 className="h-4 w-4" /> Aktifkan
                             </Button>
                           )}
-                          <Button variant="ghost" onClick={() => openForm(item)}>
-                            <Pencil className="h-4 w-4" /> Ubah
-                          </Button>
+                          {canWrite && (
+                            <Button variant="ghost" onClick={() => openForm(item)}>
+                              <Pencil className="h-4 w-4" /> Ubah
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -182,7 +186,7 @@ export function AcademicYearsPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={() => setForm(null)}>Batal</Button>
-              <Button type="submit" loading={busy}>Simpan</Button>
+              <Button type="submit" loading={busy} disabled={!canWrite}>Simpan</Button>
             </div>
           </form>
         )}

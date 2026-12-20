@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { adminPathsFor, canAccessAdminPath, hasAdminAccess, homeFor, isSuperAdmin, toStaffCategory } from '../lib/access';
+import {
+  adminPathsFor,
+  canAccessAdminPath,
+  canWriteAdminData,
+  hasAdminAccess,
+  homeFor,
+  isSuperAdmin,
+  toStaffCategory
+} from '../lib/access';
 
 describe('akses berdasarkan kategori akun', () => {
   it('guru biasa hanya mendapat area guru (tanpa halaman admin)', () => {
@@ -67,5 +75,37 @@ describe('akses berdasarkan kategori akun', () => {
     expect(toStaffCategory('waka_misterius')).toBe('guru');
     expect(toStaffCategory(undefined)).toBe('guru');
     expect(toStaffCategory('kepala_sekolah')).toBe('kepala_sekolah');
+  });
+});
+
+describe('hak menulis data induk', () => {
+  it('Administrator operasional (termasuk Super Administrator) boleh menulis', () => {
+    expect(canWriteAdminData({ role: 'administrator', staff_category: 'admin' })).toBe(true);
+    expect(canWriteAdminData({ role: 'administrator', is_super_admin: true })).toBe(true);
+    expect(canWriteAdminData({ role: 'administrator', is_super_admin: false })).toBe(true);
+  });
+
+  it('kategori staf yang hanya membaca tidak boleh menulis', () => {
+    const readOnly = [
+      'kepala_sekolah',
+      'wali_kelas',
+      'waka_kurikulum',
+      'waka_kesiswaan',
+      'wakil_kepala',
+      'kepala_tu',
+      'kepala_lab',
+      'kepala_perpus',
+      'tendik',
+      'operator',
+      'guru'
+    ] as const;
+    for (const category of readOnly) {
+      expect(canWriteAdminData({ role: 'teacher', staff_category: category })).toBe(false);
+    }
+  });
+
+  it('tanpa peran administrator tetap tidak boleh menulis', () => {
+    expect(canWriteAdminData({ role: null })).toBe(false);
+    expect(canWriteAdminData({ role: 'teacher', staff_category: 'admin' })).toBe(false);
   });
 });

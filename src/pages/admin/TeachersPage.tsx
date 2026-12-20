@@ -24,12 +24,14 @@ import {
   type StaffCategory
 } from '../../lib/access';
 import { useAuth } from '../../hooks/useAuth';
+import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
 import type { Profile } from '../../lib/types';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { emailError, nameError, passwordError } from '../../lib/validation';
 
 export function TeachersPage() {
   const { profile } = useAuth();
+  const canWrite = useAdminWriteAccess();
   const canManageAccess = profile?.is_super_admin === true;
   const { data, loading, error, reload } = useAsyncData(() => getTeachers(), []);
   const [open, setOpen] = useState(false);
@@ -204,12 +206,16 @@ export function TeachersPage() {
         subtitle="Pendaftaran publik dinonaktifkan. Akun guru hanya dibuat administrator."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setBulkOpen((value) => !value)}>
-              Impor massal
-            </Button>
-            <Button onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4" /> Tambah guru
-            </Button>
+            {canWrite && (
+              <>
+                <Button variant="secondary" onClick={() => setBulkOpen((value) => !value)}>
+                  Impor massal
+                </Button>
+                <Button onClick={() => setOpen(true)}>
+                  <Plus className="h-4 w-4" /> Tambah guru
+                </Button>
+              </>
+            )}
           </div>
         }
       />
@@ -259,6 +265,7 @@ export function TeachersPage() {
                           <Button
                             variant={teacher.is_active ? 'secondary' : 'primary'}
                           onClick={() => toggleActive(teacher.id, teacher.is_active)}
+                          disabled={!canWrite}
                           aria-label={teacher.is_active ? `Nonaktifkan ${teacher.full_name}` : `Aktifkan ${teacher.full_name}`}
                           title={teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                         >
@@ -293,7 +300,7 @@ export function TeachersPage() {
             <p className="mt-2 text-sm text-slate-600">{bulkRows.length} baris terbaca dan siap diimpor.</p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={() => void runBulkImport()} loading={bulkBusy} disabled={bulkRows.length === 0}>
+            <Button onClick={() => void runBulkImport()} loading={bulkBusy} disabled={!canWrite || bulkRows.length === 0}>
               Jalankan impor
             </Button>
             <Button
@@ -332,7 +339,7 @@ export function TeachersPage() {
           </Field>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Batal</Button>
-            <Button type="submit" loading={busy}>Buat akun</Button>
+            <Button type="submit" loading={busy} disabled={!canWrite}>Buat akun</Button>
           </div>
         </form>
       </Modal>

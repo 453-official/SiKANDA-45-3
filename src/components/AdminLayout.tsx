@@ -11,6 +11,7 @@ import {
   ChevronsRight,
   Clock3,
   Database,
+  Eye,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -30,7 +31,7 @@ import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { SIKANDA_LOGO_URL } from '../lib/school';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
-import { adminPathsFor, canAccessAdminPath, type AccessSubject } from '../lib/access';
+import { adminPathsFor, canAccessAdminPath, canWriteAdminData, type AccessSubject } from '../lib/access';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -221,6 +222,16 @@ export function AdminLayout() {
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
             <span className="hidden sm:inline">Mode manual · Otomatis</span>
           </button>
+        )}
+        {!canWriteAdminData(subject) && (
+          <span
+            title="Mode baca-saja: akun ini hanya dapat melihat data induk"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 ring-1 ring-amber-300"
+          >
+            <Eye className="h-3 w-3" aria-hidden />
+            <span className="hidden sm:inline">Mode baca-saja</span>
+            <span className="sm:hidden">Baca-saja</span>
+          </span>
         )}
         <button
           type="button"

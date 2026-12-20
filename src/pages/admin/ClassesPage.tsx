@@ -14,6 +14,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
 import { getAcademicYears, getClasses, getTeachers } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { ClassRow } from '../../lib/types';
@@ -37,6 +38,7 @@ export function ClassesPage() {
     ]);
     return { classes, years, teachers };
   }, []);
+  const canWrite = useAdminWriteAccess();
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -94,7 +96,7 @@ export function ClassesPage() {
       <PageHeader
         title="Data Kelas"
         subtitle="Kelas dihubungkan ke tahun pelajaran dan wali kelas."
-        action={<Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah kelas</Button>}
+        action={canWrite ? <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah kelas</Button> : undefined}
       />
       <ErrorBanner message={error} />
       {loading && <LoadingState />}
@@ -122,7 +124,9 @@ export function ClassesPage() {
                       <td className="py-2">{data.years.find((year) => year.id === item.academic_year_id)?.name ?? '-'}</td>
                       <td className="py-2">{data.teachers.find((teacher) => teacher.id === item.homeroom_teacher_id)?.full_name ?? '-'}</td>
                       <td className="py-2 text-right">
-                        <Button variant="ghost" onClick={() => openForm(item)}><Pencil className="h-4 w-4" /> Ubah</Button>
+                        {canWrite && (
+                          <Button variant="ghost" onClick={() => openForm(item)}><Pencil className="h-4 w-4" /> Ubah</Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -158,7 +162,7 @@ export function ClassesPage() {
             </Field>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={() => setForm(null)}>Batal</Button>
-              <Button type="submit" loading={busy}>Simpan</Button>
+              <Button type="submit" loading={busy} disabled={!canWrite}>Simpan</Button>
             </div>
           </form>
         )}

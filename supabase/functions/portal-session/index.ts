@@ -65,7 +65,13 @@ Deno.serve(async (req: Request) => {
   if (staffCategory === 'guru' && ['wali_kelas', 'kepala_sekolah'].includes(portalRole)) {
     staffCategory = portalRole;
   }
-  const appRole = portalRole === 'administrator' ? 'administrator' : 'teacher';
+  // Admin Pengelola (peran portal atau kategori ADMIN_PENGELOLA/ADMIN) adalah
+  // administrator operasional. is_super_admin tidak pernah diubah di sini,
+  // sehingga Pengaturan sistem tetap hanya untuk Super Administrator.
+  const appRole =
+    portalRole === 'administrator' || portalRole === 'admin_pengelola' || staffCategory === 'admin'
+      ? 'administrator'
+      : 'teacher';
   if (!email) return respond({ error: 'Identitas portal tidak valid.' }, 401);
 
   const admin = createClient(supabaseUrl, serviceKey, {
