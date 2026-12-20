@@ -17,7 +17,8 @@ export const PORTAL_SSO = {
   token: `${PORTAL_SSO_BASE}/api/sso/token`,
   userinfo: `${PORTAL_SSO_BASE}/api/sso/userinfo`,
   // Sumber kebenaran: baris connected_apps di portal. Bisa ditimpa env bila portal mendaftar ulang.
-  clientId: import.meta.env.VITE_PORTAL_SSO_CLIENT_ID || '78ecb84c-22c3-4ea7-bcd2-19e08c243532',
+  // Client ID terdaftar di portal (connected_apps SiKANDA 45-3); env dapat menimpanya.
+  clientId: import.meta.env.VITE_PORTAL_SSO_CLIENT_ID || '42d8807c-818e-4485-abc0-4c1c54aac3d2',
 };
 
 const KEY = 'epresensi.portal_sso';
