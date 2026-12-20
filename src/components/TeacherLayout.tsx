@@ -82,6 +82,11 @@ export function TeacherLayout() {
   const forcedDisplay = displaySettings.device !== 'auto' || displaySettings.orientation !== 'auto';
   useRedetectOnRoute(location.pathname, displaySettings.device);
 
+  // Pindah halaman selalu mulai dari atas agar konten tidak tampak bertumpuk dengan header lengket.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [location.pathname]);
+
   const current =
     nav.find((item) => item.end === true && location.pathname === item.to) ??
     nav.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)) ??
@@ -182,7 +187,7 @@ export function TeacherLayout() {
 
   return (
     <div className="min-h-screen text-slate-900" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-brand-950/10 bg-white/80 px-4 py-3 shadow-sm backdrop-blur-xl">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-brand-950/10 bg-white/80 px-3 shadow-sm backdrop-blur-xl sm:gap-3 sm:px-4">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -191,15 +196,15 @@ export function TeacherLayout() {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className={`${isMobileMode ? 'flex' : 'hidden'} min-w-0 flex-1 items-center justify-center gap-2`}>
+        <div className={`${isMobileMode ? 'flex' : 'hidden'} min-w-0 flex-1 items-center gap-2`}>
           <img
             src={SIKANDA_LOGO_URL}
             alt="SiKANDA 45-3"
-            className="h-8 w-auto max-w-[130px] shrink-0 object-contain"
+            className="h-7 w-auto max-w-[88px] shrink-0 object-contain min-[380px]:max-w-[120px]"
           />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-brand-800">{schoolName}</p>
-            <p className="text-xs text-slate-500">Panel Guru</p>
+            <p className="truncate text-sm font-bold text-brand-800" title={current.label}>{current.label}</p>
+            <p className="hidden truncate text-[11px] text-slate-500 min-[360px]:block" title={schoolName}>{schoolName}</p>
           </div>
         </div>
         <div className={`${isMobileMode ? 'hidden' : 'block'} min-w-0 flex-1`}>
@@ -284,7 +289,7 @@ export function TeacherLayout() {
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-400 font-heading text-xs font-bold text-white">
               {initials}
             </span>
-            <span className={`${isDesktopMode ? 'block' : 'hidden'} max-w-[140px] truncate text-sm font-semibold text-slate-700`}>
+            <span className={`${isDesktopMode ? 'block' : 'hidden'} max-w-[180px] truncate text-sm font-semibold xl:max-w-[280px] text-slate-700`}>
               {profile?.full_name}
             </span>
             <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition ${userMenuOpen ? 'rotate-180' : ''}`} aria-hidden />
@@ -333,15 +338,6 @@ export function TeacherLayout() {
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          aria-label="Keluar"
-          title="Keluar"
-          className={`rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 ${isMobileMode ? '' : 'hidden'}`}
-        >
-          <LogOut className="h-5 w-5" />
-        </button>
       </header>
 
       {open && (
@@ -452,7 +448,7 @@ export function TeacherLayout() {
             aria-label={label}
             title={label}
             className={({ isActive }) =>
-              `flex min-h-16 flex-col items-center justify-center gap-1 px-1 transition-colors ${
+              `flex min-h-14 flex-col items-center justify-center gap-1 px-1 transition-colors ${
                 isActive ? 'font-semibold text-brand-600' : 'text-slate-500'
               }`
             }

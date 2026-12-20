@@ -6,7 +6,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes
 } from 'react';
-import { LoaderCircle, X } from 'lucide-react';
+import { LoaderCircle, RefreshCw, X } from 'lucide-react';
 
 export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
   return (
@@ -70,7 +70,7 @@ export function Button({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[.99] disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-all duration-200 hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[.99] disabled:cursor-not-allowed sm:min-h-10 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${styles} ${className}`}
     >
       {loading && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
       {children}
@@ -152,6 +152,71 @@ export function LoadingState({ label = 'Memuat data…' }: { label?: string }) {
     <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
       <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {label}
     </div>
+  );
+}
+
+/** Gagal mengambil data: pesan jelas + tombol muat ulang. */
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50/80 px-4 py-8 text-center shadow-inner">
+      <p className="font-heading font-semibold text-rose-800">Gagal memuat data</p>
+      <p className="mx-auto mt-1 max-w-md break-words text-sm text-rose-700">{message}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100"
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden /> Coba lagi
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Membedakan tiga keadaan data: sedang memuat, gagal mengambil, dan kosong.
+ * Isi hanya dirender saat data siap dan tidak kosong.
+ */
+export function AsyncContent({
+  loading,
+  error,
+  onRetry,
+  empty = false,
+  emptyTitle = 'Belum ada data',
+  emptyDescription,
+  children
+}: {
+  loading: boolean;
+  error: string | null;
+  onRetry?: () => void;
+  empty?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  children: ReactNode;
+}) {
+  if (loading) return <LoadingState />;
+  if (error) return <ErrorState message={error} onRetry={onRetry} />;
+  if (empty) return <EmptyState title={emptyTitle} description={emptyDescription} />;
+  return <>{children}</>;
+}
+
+/** Pengelompokan formulir panjang menjadi bagian berjudul. */
+export function FormSection({
+  title,
+  description,
+  children
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-white/70 p-3 sm:p-4">
+      <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+      {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+      <div className="mt-3 space-y-3">{children}</div>
+    </section>
   );
 }
 

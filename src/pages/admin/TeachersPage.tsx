@@ -6,6 +6,7 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  ErrorState,
   Field,
   LoadingState,
   Modal,
@@ -219,9 +220,10 @@ export function TeachersPage() {
           </div>
         }
       />
-      <ErrorBanner message={error ?? formError} />
+      {error && <ErrorState message={error} onRetry={reload} />}
+      <ErrorBanner message={formError} />
       {loading && <LoadingState />}
-      {!loading && (
+      {!loading && !error && (
         <Card>
           {!data || data.length === 0 ? (
             <EmptyState title="Belum ada akun guru" description="Gunakan tombol Tambah guru untuk membuat akun." />

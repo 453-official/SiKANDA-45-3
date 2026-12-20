@@ -6,6 +6,7 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  ErrorState,
   Field,
   LoadingState,
   Modal,
@@ -98,9 +99,9 @@ export function ClassesPage() {
         subtitle="Kelas dihubungkan ke tahun pelajaran dan wali kelas."
         action={canWrite ? <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah kelas</Button> : undefined}
       />
-      <ErrorBanner message={error} />
+      {error && <ErrorState message={error} onRetry={reload} />}
       {loading && <LoadingState />}
-      {!loading && data && (
+      {!loading && !error && data && (
         <Card>
           {data.classes.length === 0 ? (
             <EmptyState title="Belum ada data kelas" description="Isi tahun pelajaran terlebih dahulu, lalu tambah kelas." />

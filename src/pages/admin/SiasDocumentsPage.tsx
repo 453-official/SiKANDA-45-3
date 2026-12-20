@@ -25,6 +25,7 @@ import {
   EmptyState,
   ErrorBanner,
   Field,
+  FormSection,
   LoadingState,
   Modal,
   NumberField,
@@ -1506,6 +1507,7 @@ export function SiasDocumentsPage() {
               <Card>
                 <h2 className="mb-3 font-heading text-base font-bold text-slate-900">{editingDocId ? 'Ubah dokumen' : 'Buat dokumen baru'}</h2>
                 <div className="space-y-3">
+                  <FormSection title="Dokumen" description="Pilih kategori/template lalu isi identitas surat.">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Kategori">
                       <SelectInput
@@ -1562,6 +1564,8 @@ export function SiasDocumentsPage() {
                       <TextInput value={docAttachment} onChange={(e) => setDocAttachment(e.target.value)} placeholder="Sesuai keperluan" />
                     </Field>
                   </div>
+                  </FormSection>
+                  <FormSection title="Isi dokumen" description="Kolom mengikuti template yang dipilih; wajib terisi ditandai *.">
                   {selectedTemplate && (
                     <div className="rounded-xl border border-slate-200 bg-white p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
@@ -1607,8 +1611,10 @@ export function SiasDocumentsPage() {
                       {(selectedTemplate.fields_schema ?? []).map((field) => renderDocField(field))}
                     </div>
                   )}
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Penandatangan</p>
+                  </FormSection>
+                  <FormSection title="Penandatangan" description="Pilih profil tersimpan atau isi manual; blok ini tampil di atas tanda tangan.">
+                    <div>
+                      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Penandatangan</p>
                     <div className="mb-3 max-w-md">
                       <Field
                         label="Profil penandatangan"
@@ -1646,7 +1652,8 @@ export function SiasDocumentsPage() {
                         <TextInput value={signatoryNip} onChange={(e) => setSignatoryNip(e.target.value)} />
                       </Field>
                     </div>
-                  </div>
+                    </div>
+                  </FormSection>
                   {!selectedTemplate && (
                     <p className="text-sm text-slate-500">Pilih kategori dan template terlebih dahulu — formulir isian akan muncul sesuai kebutuhan template tersebut.</p>
                   )}

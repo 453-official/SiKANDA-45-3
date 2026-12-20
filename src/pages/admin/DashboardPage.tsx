@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, EyeOff, QrCode, RefreshCw } from 'lucide-react';
-import { Card, EmptyState, ErrorBanner, LoadingState, PageHeader, StatCard, Badge } from '../../components/ui';
+import { AsyncContent, Card, EmptyState, PageHeader, StatCard, Badge } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { countRows, getAcademicYears, getClasses, getExamSchedules, getExams, getQrCodes, getRecords, getStudents, getSubjects, getTeachers } from '../../lib/api';
 import type { ExamSchedule } from '../../lib/types';
@@ -9,7 +9,7 @@ import { sessionLabel, statusLabel } from '../../lib/validation';
 
 export function DashboardPage() {
   const today = todayInJakarta();
-  const { data, loading, error } = useAsyncData(async () => {
+  const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, teachers, classCount, years, todayRecords, codes, classes, exams, subjects] = await Promise.all([
       getStudents(),
       getTeachers(),
@@ -63,9 +63,8 @@ export function DashboardPage() {
         title="Dashboard"
         subtitle={`Ringkasan presensi ${today} (Asia/Jakarta)`}
       />
-      <ErrorBanner message={error} />
-      {loading && <LoadingState />}
-      {!loading && data && (
+      <AsyncContent loading={loading} error={error} onRetry={reload} empty={!data} emptyTitle="Belum ada ringkasan">
+        {data && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Siswa aktif" value={data.studentCount} />
@@ -191,7 +190,8 @@ export function DashboardPage() {
             )}
           </Card>
         </div>
-      )}
+        )}
+      </AsyncContent>
     </>
   );
 }

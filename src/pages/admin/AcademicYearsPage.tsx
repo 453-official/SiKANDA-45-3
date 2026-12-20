@@ -6,6 +6,7 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  ErrorState,
   Field,
   LoadingState,
   Modal,
@@ -113,9 +114,10 @@ export function AcademicYearsPage() {
         subtitle="Hanya satu tahun pelajaran yang dapat aktif pada satu waktu."
         action={canWrite ? <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah tahun</Button> : undefined}
       />
-      <ErrorBanner message={error ?? formError} />
+      {error && <ErrorState message={error} onRetry={reload} />}
+      <ErrorBanner message={formError} />
       {loading && <LoadingState />}
-      {!loading && (
+      {!loading && !error && (
         <Card>
           {!data || data.length === 0 ? (
             <EmptyState title="Belum ada tahun pelajaran" description="Tambahkan tahun pelajaran untuk mengaktifkan data kelas." />

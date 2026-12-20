@@ -6,6 +6,7 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  ErrorState,
   Field,
   LoadingState,
   Modal,
@@ -470,9 +471,9 @@ export function StudentsPage() {
           </div>
         }
       />
-      <ErrorBanner message={error} />
+      {error && <ErrorState message={error} onRetry={reload} />}
       {loading && <LoadingState />}
-      {!loading && data && (
+      {!loading && !error && data && (
         <Card>
           <input
             ref={photoInputRef}
