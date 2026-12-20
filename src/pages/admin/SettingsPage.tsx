@@ -1,19 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  ChevronRight,
-  Code2,
-  Copyright,
-  Globe,
-  Info,
-  Mail,
-  MonitorSmartphone,
-  Package,
-  School,
-  ScrollText,
-  ShieldCheck,
-  UserRound
-} from 'lucide-react';
+import { MonitorSmartphone, School, ShieldCheck, UserRound } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -21,21 +8,11 @@ import {
   ErrorBanner,
   Field,
   InfoBanner,
-  Modal,
   PageHeader,
   TextareaInput,
   TextInput
 } from '../../components/ui';
-import {
-  ABOUT_CONTACT_EMAIL,
-  ABOUT_DEVELOPER,
-  ABOUT_WEBSITE_URL,
-  PRIVACY_POLICY_TEXT,
-  TERMS_AND_CONDITIONS_TEXT,
-  THIRD_PARTY_LIBRARIES,
-  THIRD_PARTY_LICENSES_NOTE,
-  copyrightNotice
-} from '../../lib/aboutApp';
+import { AboutAppCard } from '../../components/AboutAppCard';
 import { DisplayModeSettings } from '../../components/DisplayModeSettings';
 import { GoogleDriveSettings } from '../../components/GoogleDriveSettings';
 import { AdminProfilePage } from './AdminProfilePage';
@@ -106,7 +83,6 @@ export function SettingsPage() {
   const [geoLng, setGeoLng] = useState('');
   const [geoRadius, setGeoRadius] = useState('200');
   const [geoBusy, setGeoBusy] = useState(false);
-  const [aboutDialog, setAboutDialog] = useState<'privacy' | 'terms' | 'licenses' | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -597,103 +573,7 @@ export function SettingsPage() {
             </dl>
           </Card>
 
-          <Card>
-            <h2 className="font-semibold text-slate-900">Tentang Aplikasi</h2>
-            <ul className="mt-3 divide-y divide-slate-100">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setAboutDialog('privacy')}
-                  aria-label="Buka kebijakan privasi"
-                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
-                >
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">Kebijakan Privasi</span>
-                    <span className="block text-xs text-slate-500">Lihat kebijakan privasi kami</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setAboutDialog('terms')}
-                  aria-label="Buka syarat dan ketentuan"
-                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
-                >
-                  <ScrollText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">Syarat &amp; Ketentuan</span>
-                    <span className="block text-xs text-slate-500">Lihat syarat dan ketentuan</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                </button>
-              </li>
-              <li>
-                <a
-                  href={`mailto:${ABOUT_CONTACT_EMAIL}`}
-                  aria-label={`Kirim email ke ${ABOUT_CONTACT_EMAIL}`}
-                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
-                >
-                  <Mail className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">Hubungi Kami</span>
-                    <span className="block break-all text-xs text-slate-500">{ABOUT_CONTACT_EMAIL}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                </a>
-              </li>
-              <li className="flex items-center gap-3 py-3">
-                <Info className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">Versi Aplikasi</span>
-                <span className="font-mono text-xs text-slate-500">{APP_VERSION}</span>
-              </li>
-              <li className="flex flex-wrap items-center gap-3 py-3">
-                <Code2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-slate-800">Dikembangkan oleh</span>
-                  <span className="block text-xs text-slate-500">Pengembang SiKANDA 45-3</span>
-                </span>
-                <span className="text-right text-xs text-slate-500">{ABOUT_DEVELOPER}</span>
-              </li>
-              <li>
-                <a
-                  href={ABOUT_WEBSITE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Buka situs web sekolah di tab baru"
-                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
-                >
-                  <Globe className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">Situs Web Sekolah</span>
-                    <span className="block text-xs text-slate-500">Portal SMP Empat Lima 3 Kedungpring</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                </a>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setAboutDialog('licenses')}
-                  aria-label="Buka lisensi sumber terbuka"
-                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
-                >
-                  <Package className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">Lisensi Sumber Terbuka</span>
-                    <span className="block text-xs text-slate-500">Pustaka yang dipakai aplikasi</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                </button>
-              </li>
-              <li className="flex items-center gap-2 py-3 text-xs text-slate-500">
-                <Copyright className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span>{copyrightNotice()}</span>
-              </li>
-            </ul>
-          </Card>
+          <AboutAppCard />
 
           <Card>
             <h2 className="font-semibold text-slate-900">Cadangan &amp; Pemulihan</h2>
@@ -768,27 +648,6 @@ export function SettingsPage() {
         </div>        </div>
       )}
 
-      <Modal open={aboutDialog === 'privacy'} title="Kebijakan Privasi" onClose={() => setAboutDialog(null)}>
-        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{PRIVACY_POLICY_TEXT}</p>
-      </Modal>
-
-      <Modal open={aboutDialog === 'terms'} title="Syarat & Ketentuan" onClose={() => setAboutDialog(null)}>
-        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{TERMS_AND_CONDITIONS_TEXT}</p>
-      </Modal>
-
-      <Modal open={aboutDialog === 'licenses'} title="Lisensi Sumber Terbuka" onClose={() => setAboutDialog(null)}>
-        <ul className="divide-y divide-slate-100 text-sm">
-          {THIRD_PARTY_LIBRARIES.map((library) => (
-            <li key={library.name} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
-              <span className="min-w-0 break-all font-medium text-slate-800">{library.name}</span>
-              <span className="shrink-0 text-xs text-slate-500">
-                v{library.version} · {library.license}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs leading-relaxed text-slate-500">{THIRD_PARTY_LICENSES_NOTE}</p>
-      </Modal>
     </>
   );
 }

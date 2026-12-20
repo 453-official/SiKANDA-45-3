@@ -9,6 +9,7 @@ import {
   ChevronsRight,
   History,
   Home,
+  Info,
   LogOut,
   Menu,
   PanelLeft,
@@ -27,6 +28,7 @@ import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 import { ThemeToggle } from './ThemeToggle';
+import { AboutAppDialog } from './AboutAppCard';
 
 const nav = [
   { to: '/teacher', label: 'Beranda', icon: Home, end: true },
@@ -72,6 +74,7 @@ export function TeacherLayout() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readText(STORAGE_KEYS.sidebarCollapsedGuru) === '1');
   const touchRef = useRef<{ x: number; y: number } | null>(null);
@@ -238,6 +241,15 @@ export function TeacherLayout() {
           <PanelLeft className="h-5 w-5" />
         </button>
         <ThemeToggle />
+        <button
+          type="button"
+          onClick={() => setAboutOpen(true)}
+          aria-label="Tentang aplikasi"
+          title="Tentang aplikasi"
+          className="rounded-xl p-2 text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+        >
+          <Info className="h-5 w-5" aria-hidden />
+        </button>
         <div className="relative">
           <button
             type="button"
@@ -475,6 +487,8 @@ export function TeacherLayout() {
           </NavLink>
         ))}
       </nav>
+
+      <AboutAppDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 }
