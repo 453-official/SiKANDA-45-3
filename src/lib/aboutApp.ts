@@ -19,7 +19,7 @@ export const PRIVACY_POLICY_TEXT = `SiKANDA 45-3 digunakan untuk operasional SMP
 - Administrasi sekolah: dokumen SIAS/SIPROKS, sertifikat, piagam, dan templatnya.
 - Berkas yang diunggah: foto siswa/guru, logo, dan lampiran kegiatan.
 2. Penggunaan: absensi, administrasi, pelaporan internal sekolah, dan penerbitan dokumen resmi.
-3. Penyimpanan dan pengamanan: data disimpan pada layanan basis data sekolah (Supabase) dengan akses berbasis peran (Row Level Security), koneksi terenkripsi HTTPS, dan hanya dapat diakses petugas berwenang. Data disimpan selama diperlukan untuk kepentingan sekolah atau sampai diminta dihapus.
+3. Penyimpanan dan pengamanan: data disimpan pada basis data sekolah dengan akses berbasis peran (Row Level Security), koneksi terenkripsi HTTPS, dan hanya dapat diakses petugas berwenang. Data disimpan selama diperlukan untuk kepentingan sekolah atau sampai diminta dihapus.
 4. Berbagi: data tidak dijual atau diberikan ke pihak ketiga untuk pemasaran. Portal SSO sekolah hanya memverifikasi identitas saat masuk. Layanan teknis (basis data, penyimpanan berkas) memproses data atas nama sekolah.
 5. Data peserta didik: diproses atas kewenangan sekolah untuk kepentingan pendidikan dan tidak ditampilkan ke publik.
 6. Penyimpanan di perangkat: aplikasi menyimpan sesi masuk dan preferensi di perangkat (localStorage). Keluar akun atau bersihkan data aplikasi untuk menghapusnya.

@@ -32,6 +32,7 @@ describe('teks tentang aplikasi', () => {
       expect(PRIVACY_POLICY_TEXT).toContain(judul);
     }
     expect(PRIVACY_POLICY_TEXT).toContain(ABOUT_CONTACT_EMAIL);
+    expect(PRIVACY_POLICY_TEXT).not.toContain('Supabase');
   });
 
   it('syarat dan ketentuan bernomor satu sampai sembilan', () => {
