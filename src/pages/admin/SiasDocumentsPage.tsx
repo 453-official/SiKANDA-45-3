@@ -85,6 +85,7 @@ import {
   renderBodyLines,
   slugifyFieldKey,
   snapshotToDocxLines,
+  splitPostalCode,
   type DocCategory,
   type DocFieldDef,
   type DocSnapshot,
@@ -138,6 +139,7 @@ function sanitizeFileName(name: string): string {
 function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
   const s = snapshot.style;
   const level = schoolLevelLabel(snapshot.kop.schoolName);
+  const { mainAddress, postalCode } = splitPostalCode(snapshot.kop.address);
   const isDecisionDoc = snapshot.bodyLines.some((line) => {
     const kind = classifyOfficialLine(line.text);
     return kind === 'decision' || kind === 'diktum';
@@ -168,15 +170,18 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
                   {snapshot.kop.accreditation}
                 </p>
               )}
-              {(snapshot.kop.address || snapshot.kop.phone) && (
+              {mainAddress && (
+                <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>Alamat : {mainAddress}</p>
+              )}
+              {(postalCode || snapshot.kop.phone) && (
                 <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>
-                  {snapshot.kop.address}
-                  {snapshot.kop.address && snapshot.kop.phone ? ' ' : ''}
-                  {snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : ''}
+                  {postalCode ? `Kode Pos ${postalCode}` : ''}
+                  {postalCode && snapshot.kop.phone ? '. ' : ''}
+                  {snapshot.kop.phone ? `Telp : ${snapshot.kop.phone}` : ''}
                 </p>
               )}
               {(snapshot.kop.email || snapshot.kop.website) && (
-                <p style={{ fontSize: '0.74em', lineHeight: 1.35 }}>
+                <p style={{ fontSize: '0.64em', lineHeight: 1.35 }}>
                   {snapshot.kop.email ? `Email : ${snapshot.kop.email}` : ''}
                   {snapshot.kop.email && snapshot.kop.website ? '   ' : ''}
                   {snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''}

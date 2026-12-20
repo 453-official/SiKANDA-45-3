@@ -373,6 +373,17 @@ export function placeFromAddress(address: string): string {
   return parts[0] ?? '';
 }
 
+/** Memisahkan kode pos 5 digit di akhir alamat untuk baris kedua kop. */
+export function splitPostalCode(address: string): { mainAddress: string; postalCode: string } {
+  const text = String(address ?? '').trim();
+  const match = text.match(/\b(\d{5})\s*\.?\s*$/);
+  if (!match) return { mainAddress: text, postalCode: '' };
+  return {
+    mainAddress: text.slice(0, match.index).trim().replace(/[\s.,]+$/, ''),
+    postalCode: match[1]
+  };
+}
+
 /** Nama jenjang dari nama sekolah, untuk baris pertama kop resmi. */
 export function schoolLevelLabel(schoolName: string): string {
   const name = (schoolName ?? '').trim().toUpperCase();
@@ -534,17 +545,22 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     if (snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation)) {
       lines.push({ text: snapshot.kop.accreditation, bold: true, align: 'center', sizePt: 11 });
     }
-    const addressLine = [snapshot.kop.address, snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '']
+    const { mainAddress, postalCode } = splitPostalCode(snapshot.kop.address);
+    if (mainAddress) lines.push({ text: `Alamat : ${mainAddress}`, align: 'center', sizePt: 10 });
+    const addressLine2 = [
+      postalCode ? `Kode Pos ${postalCode}` : '',
+      snapshot.kop.phone ? `Telp : ${snapshot.kop.phone}` : ''
+    ]
       .filter(Boolean)
-      .join(' ');
-    if (addressLine) lines.push({ text: addressLine, align: 'center', sizePt: 10 });
+      .join('. ');
+    if (addressLine2) lines.push({ text: addressLine2, align: 'center', sizePt: 10 });
     const contact = [
       snapshot.kop.email ? `Email : ${snapshot.kop.email}` : '',
       snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''
     ]
       .filter(Boolean)
       .join('   ');
-    if (contact) lines.push({ text: contact, align: 'center', sizePt: 9 });
+    if (contact) lines.push({ text: contact, align: 'center', sizePt: 8 });
     lines.push({ text: '' });
   }
   if (snapshot.letterNumber) lines.push({ text: `Nomor   : ${snapshot.letterNumber}` });

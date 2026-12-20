@@ -14,6 +14,7 @@ import {
   schoolLevelLabel,
   slugifyFieldKey,
   snapshotToDocxLines,
+  splitPostalCode,
   type DocTemplate
 } from '../lib/siasDocuments';
 
@@ -158,7 +159,14 @@ describe('render badan dan snapshot', () => {
     const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
     expect(docxLines).toContain('NPSN : 12345678');
     expect(docxLines).toContain('TERAKREDITASI');
-    expect(docxLines.some((line) => line.includes('Email : smp@x.id') && line.includes('Website : smp.x.id'))).toBe(true);
+    expect(docxLines).toContain('Alamat : Lamongan');
+    expect(docxLines).toContain('Telp : 0812 3456');
+    expect(
+      docxLines.some(
+        (line) => line.includes('Email : smp@x.id') && line.includes('Website : smp.x.id') && !line.includes('Telp')
+      )
+    ).toBe(true);
+    expect(docxLines.some((line) => line.includes('Alamat :') && line.includes('Telp'))).toBe(false);
   });
 });
 
@@ -181,6 +189,19 @@ describe('tempat surat', () => {
     expect(placeFromAddress('Desa Majenang, Kec. Kedungpring, Kab. Lamongan, Jawa Timur 62272')).toBe('Kedungpring');
     expect(placeFromAddress('Jl. Raya Waduk Gondang, Majenang')).toBe('Jl. Raya Waduk Gondang');
     expect(placeFromAddress('')).toBe('');
+  });
+});
+
+describe('kode pos alamat', () => {
+  it('memisahkan kode pos 5 digit di akhir alamat untuk baris kedua kop', () => {
+    expect(
+      splitPostalCode('Jl. Raya Waduk Gondang, Ds. Majenang, Kec. Kedungpring, Kab. Lamongan, Prov. Jawa Timur 62272')
+    ).toEqual({
+      mainAddress: 'Jl. Raya Waduk Gondang, Ds. Majenang, Kec. Kedungpring, Kab. Lamongan, Prov. Jawa Timur',
+      postalCode: '62272'
+    });
+    expect(splitPostalCode('Lamongan')).toEqual({ mainAddress: 'Lamongan', postalCode: '' });
+    expect(splitPostalCode('')).toEqual({ mainAddress: '', postalCode: '' });
   });
 });
 
