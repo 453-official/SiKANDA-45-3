@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "apkUrl": "https://453-official.github.io/SiKANDA-45-3/apk/SiKANDA-45-3-v1.3.apk",
-  "notes": "Perbaikan tampilan membesar: WebView kini memakai viewport selebar perangkat (useWideViewPort + loadWithOverviewMode, textZoom 100) sehingga halaman tampil pas lebar HP. Pasang sebagai pembaruan."
+  "versionCode": 5,
+  "versionName": "1.4",
+  "apkUrl": "https://453-official.github.io/SiKANDA-45-3/apk/SiKANDA-45-3-v1.4.apk",
+  "notes": "Ikon aplikasi disamakan dengan versi browser (logo utuh, tidak terpotong). Sudah termasuk perbaikan tampilan membesar dari v1.3. Pasang sebagai pembaruan."
 }
