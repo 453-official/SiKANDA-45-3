@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MonitorSmartphone, School, ShieldCheck, UserRound } from 'lucide-react';
+import { ChevronRight, Info, Mail, MonitorSmartphone, School, ScrollText, ShieldCheck, UserRound } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -8,10 +8,12 @@ import {
   ErrorBanner,
   Field,
   InfoBanner,
+  Modal,
   PageHeader,
   TextareaInput,
   TextInput
 } from '../../components/ui';
+import { ABOUT_CONTACT_EMAIL, PRIVACY_POLICY_TEXT, TERMS_AND_CONDITIONS_TEXT } from '../../lib/aboutApp';
 import { DisplayModeSettings } from '../../components/DisplayModeSettings';
 import { GoogleDriveSettings } from '../../components/GoogleDriveSettings';
 import { AdminProfilePage } from './AdminProfilePage';
@@ -82,6 +84,7 @@ export function SettingsPage() {
   const [geoLng, setGeoLng] = useState('');
   const [geoRadius, setGeoRadius] = useState('200');
   const [geoBusy, setGeoBusy] = useState(false);
+  const [aboutDialog, setAboutDialog] = useState<'privacy' | 'terms' | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -573,6 +576,61 @@ export function SettingsPage() {
           </Card>
 
           <Card>
+            <h2 className="font-semibold text-slate-900">Tentang Aplikasi</h2>
+            <ul className="mt-3 divide-y divide-slate-100">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setAboutDialog('privacy')}
+                  aria-label="Buka kebijakan privasi"
+                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-slate-800">Kebijakan Privasi</span>
+                    <span className="block text-xs text-slate-500">Lihat kebijakan privasi kami</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setAboutDialog('terms')}
+                  aria-label="Buka syarat dan ketentuan"
+                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
+                >
+                  <ScrollText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-slate-800">Syarat &amp; Ketentuan</span>
+                    <span className="block text-xs text-slate-500">Lihat syarat dan ketentuan</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                </button>
+              </li>
+              <li>
+                <a
+                  href={`mailto:${ABOUT_CONTACT_EMAIL}`}
+                  aria-label={`Kirim email ke ${ABOUT_CONTACT_EMAIL}`}
+                  className="flex w-full items-center gap-3 py-3 text-left transition hover:text-brand-800"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-slate-800">Hubungi Kami</span>
+                    <span className="block break-all text-xs text-slate-500">{ABOUT_CONTACT_EMAIL}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                </a>
+              </li>
+              <li className="flex items-center gap-3 py-3">
+                <Info className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">Versi Aplikasi</span>
+                <span className="font-mono text-xs text-slate-500">{APP_VERSION}</span>
+              </li>
+            </ul>
+          </Card>
+
+          <Card>
             <h2 className="font-semibold text-slate-900">Cadangan &amp; Pemulihan</h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-500">
               Unduh seluruh data (siswa, guru, kelas, akademik, ujian, sertifikat, QR, pengaturan, dan template) ke
@@ -644,6 +702,14 @@ export function SettingsPage() {
           </Card>
         </div>        </div>
       )}
+
+      <Modal open={aboutDialog === 'privacy'} title="Kebijakan Privasi" onClose={() => setAboutDialog(null)}>
+        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{PRIVACY_POLICY_TEXT}</p>
+      </Modal>
+
+      <Modal open={aboutDialog === 'terms'} title="Syarat & Ketentuan" onClose={() => setAboutDialog(null)}>
+        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{TERMS_AND_CONDITIONS_TEXT}</p>
+      </Modal>
     </>
   );
 }
