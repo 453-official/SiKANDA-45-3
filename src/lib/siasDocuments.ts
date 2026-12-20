@@ -373,6 +373,15 @@ export function placeFromAddress(address: string): string {
   return parts[0] ?? '';
 }
 
+/** Segmen kabupaten dari alamat/tempat lengkap (mis. "Kab. Lamongan"), untuk SK. */
+export function regencyFromPlace(place: string): string {
+  const parts = String(place ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.find((part) => /^kab\.?\s/i.test(part) || /^kabupaten\s/i.test(part)) ?? '';
+}
+
 /** Memisahkan kode pos 5 digit di akhir alamat untuk baris kedua kop. */
 export function splitPostalCode(address: string): { mainAddress: string; postalCode: string } {
   const text = String(address ?? '').trim();
@@ -588,14 +597,15 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     const kind = classifyOfficialLine(line.text);
     return kind === 'decision' || kind === 'diktum';
   });
+  const letterPlace = placeFromAddress(snapshot.place);
   if (isDecisionDoc) {
-    lines.push({ text: `Ditetapkan di : ${snapshot.place || '-'}`, align: 'left' });
+    lines.push({ text: `Ditetapkan di : ${regencyFromPlace(snapshot.place) || letterPlace || '-'}`, align: 'left' });
     lines.push({
       text: `Pada tanggal : ${formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)}`,
       align: 'left'
     });
   } else {
-    const tanggalLine = [snapshot.place, formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)]
+    const tanggalLine = [letterPlace, formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)]
       .filter(Boolean)
       .join(', ');
     if (tanggalLine) lines.push({ text: tanggalLine, align: 'left' });

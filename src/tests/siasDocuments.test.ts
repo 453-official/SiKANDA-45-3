@@ -10,6 +10,7 @@ import {
   prefillTemplateFields,
   classifyOfficialLine,
   placeFromAddress,
+  regencyFromPlace,
   renderBodyLines,
   schoolLevelLabel,
   slugifyFieldKey,
@@ -171,6 +172,37 @@ describe('render badan dan snapshot', () => {
     ).toBe(true);
     expect(docxLines.some((line) => line.includes('Alamat :') && line.includes('Telp'))).toBe(false);
   });
+
+  it('tempat surat ringkas di atas tanda tangan, bukan alamat lengkap', () => {
+    const fullPlace = 'Jl. Raya Waduk Gondang, Ds. Majenang, Kec. Kedungpring, Kab. Lamongan, Prov. Jawa Timur 62272';
+    const baseInput = {
+      categoryName: 'Surat Tugas',
+      data: {},
+      settings: {
+        schoolName: 'SMP X',
+        foundationName: '',
+        address: 'Lamongan',
+        principalName: 'Kepala Z',
+        logoUrl: null
+      },
+      letterNumber: null,
+      docDate: '2026-12-17',
+      place: fullPlace,
+      title: 'Uji tempat',
+      attachment: '',
+      recipient: '',
+      signatory: { name: 'Kepala Z', role: 'Kepala Sekolah', nip: '' }
+    };
+    const docxLines = snapshotToDocxLines(buildDocumentSnapshot({ template, ...baseInput })).map((line) => line.text);
+    expect(docxLines).toContain('Kedungpring, 17 Desember 2026');
+    expect(docxLines.some((line) => line.includes(fullPlace))).toBe(false);
+
+    const skLines = snapshotToDocxLines(
+      buildDocumentSnapshot({ template: { ...template, body_template: 'MEMUTUSKAN:\n- Satu' }, ...baseInput })
+    ).map((line) => line.text);
+    expect(skLines).toContain('Ditetapkan di : Kab. Lamongan');
+    expect(skLines).toContain('Pada tanggal : 17 Desember 2026');
+  });
 });
 
 describe('klasifikasi baris naskah dinas', () => {
@@ -191,7 +223,15 @@ describe('tempat surat', () => {
   it('mengambil kecamatan ringkas dari alamat sekolah', () => {
     expect(placeFromAddress('Desa Majenang, Kec. Kedungpring, Kab. Lamongan, Jawa Timur 62272')).toBe('Kedungpring');
     expect(placeFromAddress('Jl. Raya Waduk Gondang, Majenang')).toBe('Jl. Raya Waduk Gondang');
+    expect(
+      placeFromAddress('Jl. Raya Waduk Gondang, Ds. Majenang, Kec. Kedungpring, Kab. Lamongan, Prov. Jawa Timur 62272')
+    ).toBe('Kedungpring');
     expect(placeFromAddress('')).toBe('');
+    expect(regencyFromPlace('Jl. Raya Waduk Gondang, Ds. Majenang, Kec. Kedungpring, Kab. Lamongan')).toBe(
+      'Kab. Lamongan'
+    );
+    expect(regencyFromPlace('Kab. Lamongan')).toBe('Kab. Lamongan');
+    expect(regencyFromPlace('Kedungpring')).toBe('');
   });
 });
 

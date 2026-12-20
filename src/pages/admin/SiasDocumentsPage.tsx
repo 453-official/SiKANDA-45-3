@@ -80,6 +80,7 @@ import {
   classifyOfficialLine,
   formatTanggalPanjang,
   placeFromAddress,
+  regencyFromPlace,
   schoolLevelLabel,
   normalizeFieldsSchema,
   renderBodyLines,
@@ -140,6 +141,8 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
   const s = snapshot.style;
   const level = schoolLevelLabel(snapshot.kop.schoolName);
   const { mainAddress, postalCode } = splitPostalCode(snapshot.kop.address);
+  const letterPlace = placeFromAddress(snapshot.place);
+  const regencyPlace = regencyFromPlace(snapshot.place);
   const isDecisionDoc = snapshot.bodyLines.some((line) => {
     const kind = classifyOfficialLine(line.text);
     return kind === 'decision' || kind === 'diktum';
@@ -263,12 +266,12 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
         <div style={{ width: '55%' }}>
           {isDecisionDoc ? (
             <div style={{ textAlign: 'left' }}>
-              <p>Ditetapkan di : {snapshot.place || '–'}</p>
+              <p>Ditetapkan di : {regencyPlace || letterPlace || '–'}</p>
               <p>Pada tanggal : {formatTanggalPanjang(snapshot.docDate, s.dateFormat)}</p>
             </div>
           ) : (
             <p style={{ textAlign: 'left' }}>
-              {[snapshot.place, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
+              {[letterPlace, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
             </p>
           )}
           <p style={{ textAlign: 'left' }}>{snapshot.signatory.role},</p>
