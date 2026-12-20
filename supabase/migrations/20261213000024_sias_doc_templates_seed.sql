@@ -281,15 +281,42 @@ where c.name = 'Berita Acara & Kegiatan'
   and not exists (select 1 from public.sias_doc_templates t where t.name = 'Berita Acara Serah Terima');
 
 insert into public.sias_doc_templates (category_id, name, code, description, body_template, fields_schema, is_system)
-select c.id, 'Laporan Kegiatan', 'LAP', 'Laporan pelaksanaan kegiatan sekolah.',
-'LAPORAN KEGIATAN {{nama_kegiatan}}
-Kegiatan dilaksanakan pada {{tanggal_kegiatan}} bertempat di {{tempat_kegiatan}}.
-Uraian kegiatan:
+select c.id, 'Laporan Kegiatan', 'LAP', 'Laporan pelaksanaan kegiatan sekolah: pendahuluan, pelaksanaan, hasil, kendala, penutup, dan lampiran.',
+$body$# LAPORAN KEGIATAN
+## {{nama_kegiatan}}
+## Tahun Pelajaran {{tahun_pelajaran}}
+
+Dengan hormat,
+Puji syukur kami panjatkan ke hadirat Tuhan Yang Maha Esa atas rahmat dan karunia-Nya sehingga kegiatan {{nama_kegiatan}} di {{nama_sekolah}} dapat terlaksana dengan baik.
+Bersama ini kami sampaikan laporan pelaksanaan kegiatan sebagai berikut.
+
+A. PENDAHULUAN:
+1. Latar Belakang:
+{{latar_belakang}}
+2. Dasar Pelaksanaan:
+{{dasar_pelaksanaan}}
+3. Maksud dan Tujuan:
+{{tujuan}}
+
+B. PELAKSANAAN KEGIATAN:
+Kegiatan dilaksanakan pada hari/tanggal {{tanggal_kegiatan}} pukul {{waktu_kegiatan}} bertempat di {{tempat_kegiatan}} dan diikuti oleh {{peserta}}.
 {{uraian_kegiatan}}
-Hasil kegiatan:
+
+C. HASIL KEGIATAN:
 {{hasil_kegiatan}}
-Demikian laporan ini dibuat sebagai pertanggungjawaban pelaksanaan kegiatan.',
-'[{"key":"nama_kegiatan","label":"Nama kegiatan","type":"text","required":true},{"key":"tempat_kegiatan","label":"Tempat kegiatan","type":"text"},{"key":"tanggal_kegiatan","label":"Tanggal kegiatan","type":"date","required":true},{"key":"uraian_kegiatan","label":"Uraian kegiatan","type":"textarea","required":true},{"key":"hasil_kegiatan","label":"Hasil kegiatan","type":"textarea"}]'::jsonb, true
+
+D. KENDALA DAN PENYELESAIAN:
+{{kendala_dan_solusi}}
+
+E. PENUTUP:
+Demikian laporan ini kami sampaikan sebagai pertanggungjawaban pelaksanaan kegiatan. Besar harapan kami kegiatan berikutnya dapat terlaksana lebih baik. Atas perhatian dan kerja sama semua pihak, kami ucapkan terima kasih.
+{{catatan_penutup}}
+
+[[PAGEBREAK]]
+# LAMPIRAN
+## Laporan Kegiatan {{nama_kegiatan}}
+{{lampiran}}$body$,
+'[{"key":"nama_kegiatan","label":"Nama kegiatan","type":"text","required":true},{"key":"tahun_pelajaran","label":"Tahun pelajaran","type":"text","required":true,"placeholder":"2026/2027"},{"key":"tempat_kegiatan","label":"Tempat kegiatan","type":"text"},{"key":"tanggal_kegiatan","label":"Tanggal kegiatan","type":"date","required":true},{"key":"waktu_kegiatan","label":"Waktu kegiatan","type":"text","placeholder":"08.00 WIB"},{"key":"peserta","label":"Peserta / jumlah peserta","type":"text","placeholder":"Seluruh siswa kelas VII"},{"key":"latar_belakang","label":"Latar belakang","type":"textarea","required":true},{"key":"dasar_pelaksanaan","label":"Dasar pelaksanaan","type":"textarea","placeholder":"Satu dasar per baris; awali - untuk daftar berpoin"},{"key":"tujuan","label":"Maksud dan tujuan","type":"textarea"},{"key":"uraian_kegiatan","label":"Uraian pelaksanaan kegiatan","type":"textarea","required":true,"placeholder":"Satu tahap per baris; awali - untuk daftar berpoin"},{"key":"hasil_kegiatan","label":"Hasil kegiatan","type":"textarea"},{"key":"kendala_dan_solusi","label":"Kendala dan penyelesaian","type":"textarea"},{"key":"catatan_penutup","label":"Catatan penutup (opsional)","type":"textarea"},{"key":"lampiran","label":"Daftar lampiran","type":"textarea","placeholder":"- Surat undangan\n- Jadwal acara\n- Daftar hadir peserta\n- Dokumentasi kegiatan"}]'::jsonb, true
 from public.sias_doc_categories c
 where c.name = 'Berita Acara & Kegiatan'
   and not exists (select 1 from public.sias_doc_templates t where t.name = 'Berita Acara & Kegiatan')

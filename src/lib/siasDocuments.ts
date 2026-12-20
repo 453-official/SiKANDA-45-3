@@ -140,9 +140,12 @@ export interface DocSequence {
 }
 
 export interface DocBodyLine {
-  kind: 'p' | 'bullet';
+  kind: 'p' | 'bullet' | 'title' | 'heading' | 'pagebreak';
   text: string;
 }
+
+/** Penanda pemisah halaman pada badan template (baris tersendiri). */
+export const DOC_PAGE_BREAK_MARKER = '[[PAGEBREAK]]';
 
 export interface DocSnapshot {
   templateName: string;
@@ -473,7 +476,13 @@ export function renderBodyLines(bodyTemplate: string, variables: Record<string, 
     for (const piece of rawLine.split('\r')) {
       const line = piece.trim();
       if (!line) continue;
-      if (line.startsWith('- ') || line.startsWith('• ')) {
+      if (line.toUpperCase() === DOC_PAGE_BREAK_MARKER) {
+        lines.push({ kind: 'pagebreak', text: '' });
+      } else if (line.startsWith('## ')) {
+        lines.push({ kind: 'heading', text: line.slice(3).trim() });
+      } else if (line.startsWith('# ')) {
+        lines.push({ kind: 'title', text: line.slice(2).trim() });
+      } else if (line.startsWith('- ') || line.startsWith('• ')) {
         lines.push({ kind: 'bullet', text: line.replace(/^[-•]\s*/, '') });
       } else {
         lines.push({ kind: 'p', text: line });
@@ -553,6 +562,8 @@ export function paginateDocPages(input: {
   preludeHeight: number;
   recipientHeight?: number;
   bodyHeights: number[];
+  /** Sejajar bodyHeights: true = baris ini membuka halaman baru (penanda [[PAGEBREAK]]). */
+  pageBreaks?: boolean[];
   signatureHeight: number;
 }): DocPagePlan[] {
   const pages: DocPagePlan[] = [{ recipient: false, bodyStart: 0, bodyEnd: 0, signature: false }];
@@ -572,12 +583,13 @@ export function paginateDocPages(input: {
     packedOnPage = true;
   }
   input.bodyHeights.forEach((h, index) => {
+    if (input.pageBreaks?.[index] && (packedOnPage || y > 0)) newPage();
     if (!fits(h) && (packedOnPage || y > 0)) newPage();
     const page = pages[pages.length - 1];
     if (index === 0 || page.bodyEnd === 0) page.bodyStart = index;
     page.bodyEnd = index + 1;
     y += h;
-    packedOnPage = true;
+    if (!input.pageBreaks?.[index]) packedOnPage = true;
   });
   if (!fits(input.signatureHeight) && (packedOnPage || y > 0)) newPage();
   pages[pages.length - 1].signature = true;
@@ -592,6 +604,7 @@ export interface DocxLine {
   align?: 'left' | 'center' | 'right' | 'justify';
   sizePt?: number;
   bullet?: boolean;
+  pageBreak?: boolean;
 }
 
 export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
@@ -633,6 +646,18 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     lines.push({ text: '' });
   }
   for (const line of snapshot.bodyLines) {
+    if (line.kind === 'pagebreak') {
+      lines.push({ text: '', pageBreak: true });
+      continue;
+    }
+    if (line.kind === 'title') {
+      lines.push({ text: line.text, bold: true, align: 'center', sizePt: snapshot.style.fontSize + 2 });
+      continue;
+    }
+    if (line.kind === 'heading') {
+      lines.push({ text: line.text, align: 'center', sizePt: snapshot.style.fontSize });
+      continue;
+    }
     const official = classifyOfficialLine(line.text);
     lines.push({
       text: line.text,
@@ -778,6 +803,7 @@ function zipStore(entries: Array<{ name: string; data: Uint8Array }>): Uint8Arra
 export function buildDocxBlob(lines: DocxLine[]): Blob {
   const body = lines
     .map((line) => {
+      if (line.pageBreak) return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
       const align = line.align ?? 'left';
       const jc = align === 'justify' ? 'both' : align;
       const size = Math.round((line.sizePt ?? 12) * 2);

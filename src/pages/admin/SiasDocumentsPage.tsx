@@ -229,6 +229,23 @@ function DocBodyLine({ snapshot, line, index }: { snapshot: DocSnapshot; line: D
     const labelMatch = /^[^:]{2,45}:/.test(line.text) && line.text.length < 90;
     return (labelMatch ? 'left' : s.alignment) as 'left' | 'justify' | 'center' | 'right';
   };
+  if (line.kind === 'pagebreak') {
+    return <div data-body-line={index} data-page-break="true" aria-hidden style={{ height: 0 }} />;
+  }
+  if (line.kind === 'title') {
+    return (
+      <p data-body-line={index} className="font-bold" style={{ textAlign: 'center', fontSize: '1.18em', lineHeight: 1.35 }}>
+        {line.text}
+      </p>
+    );
+  }
+  if (line.kind === 'heading') {
+    return (
+      <p data-body-line={index} className="font-semibold" style={{ textAlign: 'center', lineHeight: 1.35 }}>
+        {line.text}
+      </p>
+    );
+  }
   if (line.kind === 'bullet') {
     return (
       <div data-body-line={index} className="flex gap-[0.6em]">
@@ -408,10 +425,11 @@ function DocPages({
         preludeHeight: preludeEnd,
         recipientHeight: recipientEl ? (firstBodyTop ?? sigEl.offsetTop) - recipientEl.offsetTop : undefined,
         bodyHeights,
+        pageBreaks: snapshot.bodyLines.map((l) => l.kind === 'pagebreak'),
         signatureHeight: sigEl.offsetHeight
       })
     );
-  }, [snapshotKey, nonce, contentH]);
+  }, [snapshotKey, nonce, contentH, snapshot.bodyLines]);
 
   return (
     <>

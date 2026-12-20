@@ -108,6 +108,18 @@ describe('render badan dan snapshot', () => {
     expect(lines[2]).toEqual({ kind: 'bullet', text: 'Kedua' });
   });
 
+  it('penanda # menjadi judul tengah, ## subjudul tengah, [[PAGEBREAK]] pemisah halaman', () => {
+    const lines = renderBodyLines('# JUDUL UTAMA\n## sub judul\nIsi biasa.\n[[PAGEBREAK]]\n# LAMPIRAN\n- poin', {});
+    expect(lines).toEqual([
+      { kind: 'title', text: 'JUDUL UTAMA' },
+      { kind: 'heading', text: 'sub judul' },
+      { kind: 'p', text: 'Isi biasa.' },
+      { kind: 'pagebreak', text: '' },
+      { kind: 'title', text: 'LAMPIRAN' },
+      { kind: 'bullet', text: 'poin' }
+    ]);
+  });
+
   it('snapshot membekukan nomor, kop, dan variabel sistem', () => {
     const snap = buildDocumentSnapshot({
       template,
@@ -240,6 +252,31 @@ describe('pemenggalan halaman dokumen', () => {
     ]);
   });
 
+  it('penanda halaman memaksa pindah halaman walau ruang masih cukup', () => {
+    expect(
+      paginateDocPages({
+        contentHeight: 100,
+        preludeHeight: 10,
+        bodyHeights: [10, 0, 10, 10],
+        pageBreaks: [false, true, false, false],
+        signatureHeight: 10
+      })
+    ).toEqual([
+      { recipient: false, bodyStart: 0, bodyEnd: 1, signature: false },
+      { recipient: false, bodyStart: 1, bodyEnd: 4, signature: true }
+    ]);
+    // Penanda berurutan tidak membuat halaman kosong.
+    expect(
+      paginateDocPages({
+        contentHeight: 100,
+        preludeHeight: 10,
+        bodyHeights: [10, 0, 0, 10],
+        pageBreaks: [false, true, true, false],
+        signatureHeight: 10
+      })
+    ).toHaveLength(2);
+  });
+
   it('baris tunggal selebar halaman tetap ditempatkan sendiri tanpa menggantung', () => {
     expect(
       paginateDocPages({ contentHeight: 100, preludeHeight: 10, bodyHeights: [150, 10], signatureHeight: 10 })
@@ -345,5 +382,29 @@ describe('ekspor DOCX', () => {
     expect(docxBytesContain(bytes, 'word/document.xml')).toBe(true);
     expect(docxBytesContain(bytes, '[Content_Types].xml')).toBe(true);
     expect(docxBytesContain(bytes, 'Isi surat &amp; &lt;uji&gt;')).toBe(true);
+  });
+
+  it('judul template menjadi baris tengah tebal dan pemisah menjadi page break DOCX', async () => {
+    const snap = buildDocumentSnapshot({
+      template: { ...template, body_template: '# JUDUL DOKUMEN\nIsi paragraf.\n[[PAGEBREAK]]\n# LAMPIRAN' },
+      categoryName: 'Umum',
+      data: {},
+      settings: { schoolName: 'SMP X', foundationName: '', address: 'Lamongan', principalName: 'Kepala Z', logoUrl: null },
+      letterNumber: null,
+      docDate: '2026-12-17',
+      place: 'Lamongan',
+      title: 'Uji judul',
+      attachment: '',
+      recipient: '',
+      signatory: { name: 'Kepala Z', role: 'Kepala Sekolah', nip: '' }
+    });
+    const docxLines = snapshotToDocxLines(snap);
+    const titleLine = docxLines.find((l) => l.text === 'JUDUL DOKUMEN');
+    expect(titleLine?.align).toBe('center');
+    expect(titleLine?.bold).toBe(true);
+    expect(docxLines.some((l) => l.pageBreak === true)).toBe(true);
+    const bytes = new Uint8Array(await buildDocxBlob(docxLines).arrayBuffer());
+    expect(docxBytesContain(bytes, 'w:type="page"')).toBe(true);
+    expect(docxBytesContain(bytes, 'JUDUL DOKUMEN')).toBe(true);
   });
 });
