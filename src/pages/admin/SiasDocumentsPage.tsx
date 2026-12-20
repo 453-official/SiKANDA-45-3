@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Archive,
@@ -79,6 +80,7 @@ import {
   formatLetterNumber,
   classifyOfficialLine,
   formatTanggalPanjang,
+  paginateDocPages,
   placeFromAddress,
   regencyFromPlace,
   schoolLevelLabel,
@@ -89,6 +91,7 @@ import {
   splitPostalCode,
   type DocCategory,
   type DocFieldDef,
+  type DocPagePlan,
   type DocSnapshot,
   type DocTemplate,
   type SiasDocument
@@ -136,175 +139,336 @@ function sanitizeFileName(name: string): string {
   return name.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'dokumen';
 }
 
-/** Isi kertas dokumen (kop, nomor, badan, tanda tangan) untuk lebar kertas berapa pun. */
-function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
+/** Kop sekolah (hanya halaman pertama). */
+function DocKopBlock({ snapshot, onLogoLoad }: { snapshot: DocSnapshot; onLogoLoad?: () => void }) {
   const s = snapshot.style;
   const level = schoolLevelLabel(snapshot.kop.schoolName);
   const { mainAddress, postalCode } = splitPostalCode(snapshot.kop.address);
+  return (
+    <>
+      <div className="flex items-center gap-[5mm]">
+        {snapshot.kop.logoUrl && (
+          <img src={snapshot.kop.logoUrl} alt="" onLoad={onLogoLoad} style={{ width: '22mm', height: 'auto', objectFit: 'contain' }} />
+        )}
+        <div className="min-w-0 flex-1 text-center">
+          {level && (
+            <p className="uppercase" style={{ fontSize: '0.9em', fontWeight: 600, letterSpacing: '0.14em', lineHeight: 1.3 }}>
+              {level}
+            </p>
+          )}
+          <p className="font-bold uppercase" style={{ fontSize: '1.32em', lineHeight: 1.2 }}>
+            {snapshot.kop.schoolName}
+          </p>
+          {snapshot.kop.identityLine && <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>{snapshot.kop.identityLine}</p>}
+          {snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation) && (
+            <p style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '0.18em', lineHeight: 1.35 }}>
+              {snapshot.kop.accreditation}
+            </p>
+          )}
+          {mainAddress && (
+            <p style={{ fontSize: '0.66em', lineHeight: 1.35, whiteSpace: 'nowrap' }}>Alamat : {mainAddress}</p>
+          )}
+          {(postalCode || snapshot.kop.phone) && (
+            <p style={{ fontSize: '0.66em', lineHeight: 1.35, whiteSpace: 'nowrap' }}>
+              {postalCode ? `Kode Pos ${postalCode}` : ''}
+              {postalCode && snapshot.kop.phone ? '. ' : ''}
+              {snapshot.kop.phone ? `Telp : ${snapshot.kop.phone}` : ''}
+            </p>
+          )}
+          {(snapshot.kop.email || snapshot.kop.website) && (
+            <p style={{ fontSize: '0.64em', lineHeight: 1.35 }}>
+              {snapshot.kop.email ? `Email : ${snapshot.kop.email}` : ''}
+              {snapshot.kop.email && snapshot.kop.website ? '   ' : ''}
+              {snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''}
+            </p>
+          )}
+        </div>
+        {snapshot.kop.logoUrl && <div style={{ width: '22mm' }} aria-hidden />}
+      </div>
+      {s.headerLine && (
+        <div
+          aria-hidden
+          style={{
+            borderBottom: `${Math.max(1, s.headerLineWidth)}px double #111111`,
+            marginTop: '2mm',
+            marginBottom: '4mm'
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Blok nomor/lampiran/hal (halaman pertama). */
+function DocMetaBlock({ snapshot }: { snapshot: DocSnapshot }) {
+  return (
+    <div className="mb-[4mm] space-y-[0.2em]">
+      <p>Nomor : {snapshot.letterNumber ?? '—'}</p>
+      {snapshot.attachment && <p>Lampiran : {snapshot.attachment}</p>}
+      {snapshot.title && <p>Hal : {snapshot.title}</p>}
+    </div>
+  );
+}
+
+/** Alamat penerima. */
+function DocRecipientBlock({ snapshot }: { snapshot: DocSnapshot }) {
+  return (
+    <div className="mb-[4mm] leading-relaxed">
+      <p>Kepada Yth.</p>
+      <p className="font-semibold">{snapshot.recipient}</p>
+      <p>di tempat</p>
+    </div>
+  );
+}
+
+/** Satu baris badan dokumen. */
+function DocBodyLine({ snapshot, line, index }: { snapshot: DocSnapshot; line: DocSnapshot['bodyLines'][number]; index: number }) {
+  const s = snapshot.style;
+  const alignOf = () => {
+    if (line.kind === 'bullet') return 'left' as const;
+    const labelMatch = /^[^:]{2,45}:/.test(line.text) && line.text.length < 90;
+    return (labelMatch ? 'left' : s.alignment) as 'left' | 'justify' | 'center' | 'right';
+  };
+  if (line.kind === 'bullet') {
+    return (
+      <div data-body-line={index} className="flex gap-[0.6em]">
+        <span aria-hidden>•</span>
+        <p className="flex-1" style={{ textAlign: 'left' }}>
+          {line.text}
+        </p>
+      </div>
+    );
+  }
+  const kind = classifyOfficialLine(line.text);
+  if (kind === 'decision') {
+    return (
+      <p data-body-line={index} className="font-bold" style={{ textAlign: 'center', letterSpacing: '0.08em' }}>
+        {line.text}
+      </p>
+    );
+  }
+  if (kind === 'label') {
+    const colon = line.text.indexOf(':');
+    return (
+      <p data-body-line={index} style={{ textAlign: 'left' }}>
+        <strong>{line.text.slice(0, colon)}</strong>
+        {line.text.slice(colon)}
+      </p>
+    );
+  }
+  if (kind === 'diktum') {
+    const colon = line.text.indexOf(':');
+    return (
+      <div data-body-line={index} className="flex gap-[0.6em]" style={{ textAlign: 'justify' }}>
+        <strong className="shrink-0">{line.text.slice(0, colon + 1)}</strong>
+        <span className="flex-1">{line.text.slice(colon + 1).trim()}</span>
+      </div>
+    );
+  }
+  return (
+    <p data-body-line={index} style={{ textAlign: alignOf() }}>
+      {line.text}
+    </p>
+  );
+}
+
+/** Blok tanda tangan (tidak pernah terpotong antarhalaman). */
+function DocSignatureBlock({ snapshot, firstOnPage = false }: { snapshot: DocSnapshot; firstOnPage?: boolean }) {
+  const s = snapshot.style;
   const letterPlace = placeFromAddress(snapshot.place);
   const regencyPlace = regencyFromPlace(snapshot.place);
   const isDecisionDoc = snapshot.bodyLines.some((line) => {
     const kind = classifyOfficialLine(line.text);
     return kind === 'decision' || kind === 'diktum';
   });
-  const alignOf = (line: DocSnapshot['bodyLines'][number]) => {
-    if (line.kind === 'bullet') return 'left' as const;
-    const labelMatch = /^[^:]{2,45}:/.test(line.text) && line.text.length < 90;
-    return (labelMatch ? 'left' : s.alignment) as 'left' | 'justify' | 'center' | 'right';
-  };
   return (
-    <div className="relative flex h-full flex-col" style={{ color: '#111111' }}>
-      {s.headerEnabled && (
-        <>
-          <div className="flex items-center gap-[5mm]">
-            {snapshot.kop.logoUrl && <img src={snapshot.kop.logoUrl} alt="" style={{ width: '22mm', height: 'auto', objectFit: 'contain' }} />}
-            <div className="min-w-0 flex-1 text-center">
-              {level && (
-                <p className="uppercase" style={{ fontSize: '0.9em', fontWeight: 600, letterSpacing: '0.14em', lineHeight: 1.3 }}>
-                  {level}
-                </p>
-              )}
-              <p className="font-bold uppercase" style={{ fontSize: '1.32em', lineHeight: 1.2 }}>
-                {snapshot.kop.schoolName}
-              </p>
-              {snapshot.kop.identityLine && <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>{snapshot.kop.identityLine}</p>}
-              {snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation) && (
-                <p style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '0.18em', lineHeight: 1.35 }}>
-                  {snapshot.kop.accreditation}
-                </p>
-              )}
-              {mainAddress && (
-                <p style={{ fontSize: '0.66em', lineHeight: 1.35, whiteSpace: 'nowrap' }}>Alamat : {mainAddress}</p>
-              )}
-              {(postalCode || snapshot.kop.phone) && (
-                <p style={{ fontSize: '0.66em', lineHeight: 1.35, whiteSpace: 'nowrap' }}>
-                  {postalCode ? `Kode Pos ${postalCode}` : ''}
-                  {postalCode && snapshot.kop.phone ? '. ' : ''}
-                  {snapshot.kop.phone ? `Telp : ${snapshot.kop.phone}` : ''}
-                </p>
-              )}
-              {(snapshot.kop.email || snapshot.kop.website) && (
-                <p style={{ fontSize: '0.64em', lineHeight: 1.35 }}>
-                  {snapshot.kop.email ? `Email : ${snapshot.kop.email}` : ''}
-                  {snapshot.kop.email && snapshot.kop.website ? '   ' : ''}
-                  {snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''}
-                </p>
-              )}
-            </div>
-            {snapshot.kop.logoUrl && <div style={{ width: '22mm' }} aria-hidden />}
+    <div className={firstOnPage ? 'flex' : 'mt-[10mm] flex'} style={{ justifyContent: s.signatoryPosition === 'left' ? 'flex-start' : 'flex-end' }}>
+      <div style={{ width: '55%' }}>
+        {isDecisionDoc ? (
+          <div style={{ textAlign: 'left' }}>
+            <p>Ditetapkan di : {regencyPlace || letterPlace || '–'}</p>
+            <p>Pada tanggal : {formatTanggalPanjang(snapshot.docDate, s.dateFormat)}</p>
           </div>
-          {s.headerLine && (
-            <div
-              aria-hidden
-              style={{
-                borderBottom: `${Math.max(1, s.headerLineWidth)}px double #111111`,
-                marginTop: '2mm',
-                marginBottom: '4mm'
-              }}
-            />
-          )}
-        </>
-      )}
-      <div className="mb-[4mm] space-y-[0.2em]">
-        <p>Nomor : {snapshot.letterNumber ?? '—'}</p>
-        {snapshot.attachment && <p>Lampiran : {snapshot.attachment}</p>}
-        {snapshot.title && <p>Hal : {snapshot.title}</p>}
-      </div>
-      {snapshot.recipient && (
-        <div className="mb-[4mm] leading-relaxed">
-          <p>Kepada Yth.</p>
-          <p className="font-semibold">{snapshot.recipient}</p>
-          <p>di tempat</p>
-        </div>
-      )}
-      <div className="space-y-[0.6em]">
-        {snapshot.bodyLines.map((line, index) => {
-          if (line.kind === 'bullet') {
-            return (
-              <div key={index} className="flex gap-[0.6em]">
-                <span aria-hidden>•</span>
-                <p className="flex-1" style={{ textAlign: 'left' }}>
-                  {line.text}
-                </p>
-              </div>
-            );
-          }
-          const kind = classifyOfficialLine(line.text);
-          if (kind === 'decision') {
-            return (
-              <p key={index} className="font-bold" style={{ textAlign: 'center', letterSpacing: '0.08em' }}>
-                {line.text}
-              </p>
-            );
-          }
-          if (kind === 'label') {
-            const colon = line.text.indexOf(':');
-            return (
-              <p key={index} style={{ textAlign: 'left' }}>
-                <strong>{line.text.slice(0, colon)}</strong>
-                {line.text.slice(colon)}
-              </p>
-            );
-          }
-          if (kind === 'diktum') {
-            const colon = line.text.indexOf(':');
-            return (
-              <div key={index} className="flex gap-[0.6em]" style={{ textAlign: 'justify' }}>
-                <strong className="shrink-0">{line.text.slice(0, colon + 1)}</strong>
-                <span className="flex-1">{line.text.slice(colon + 1).trim()}</span>
-              </div>
-            );
-          }
-          return (
-            <p key={index} style={{ textAlign: alignOf(line) }}>
-              {line.text}
-            </p>
-          );
-        })}
-      </div>
-      <div className="mt-[10mm] flex" style={{ justifyContent: s.signatoryPosition === 'left' ? 'flex-start' : 'flex-end' }}>
-        <div style={{ width: '55%' }}>
-          {isDecisionDoc ? (
-            <div style={{ textAlign: 'left' }}>
-              <p>Ditetapkan di : {regencyPlace || letterPlace || '–'}</p>
-              <p>Pada tanggal : {formatTanggalPanjang(snapshot.docDate, s.dateFormat)}</p>
-            </div>
-          ) : (
-            <p style={{ textAlign: 'left' }}>
-              {[letterPlace, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
-            </p>
-          )}
-          <p style={{ textAlign: 'left' }}>{snapshot.signatory.role},</p>
-          {s.showStampArea && (
-            <div
-              aria-hidden
-              className="flex items-center justify-center text-center"
-              style={{ height: '22mm', border: '1px dashed #94a3b8', color: '#94a3b8', fontSize: '0.75em', margin: '2mm 0' }}
-            >
-              Area stempel
-            </div>
-          )}
-          <div style={{ height: s.showStampArea ? '4mm' : '16mm' }} />
-          <p className="font-bold underline" style={{ textAlign: 'left' }}>
-            {snapshot.signatory.name}
+        ) : (
+          <p style={{ textAlign: 'left' }}>
+            {[letterPlace, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
           </p>
-          {snapshot.signatory.nip && (
-            <p style={{ textAlign: 'left' }}>NIP. {snapshot.signatory.nip}</p>
-          )}
-        </div>
-      </div>
-      <div className="mt-auto pt-[6mm]">
-        {s.footerText && (
-          <p className="text-center" style={{ fontSize: '0.75em', color: '#475569' }}>
-            {s.footerText}
-          </p>
+        )}
+        <p style={{ textAlign: 'left' }}>{snapshot.signatory.role},</p>
+        {s.showStampArea && (
+          <div
+            aria-hidden
+            className="flex items-center justify-center text-center"
+            style={{ height: '22mm', border: '1px dashed #94a3b8', color: '#94a3b8', fontSize: '0.75em', margin: '2mm 0' }}
+          >
+            Area stempel
+          </div>
+        )}
+        <div style={{ height: s.showStampArea ? '4mm' : '16mm' }} />
+        <p className="font-bold underline" style={{ textAlign: 'left' }}>
+          {snapshot.signatory.name}
+        </p>
+        {snapshot.signatory.nip && (
+          <p style={{ textAlign: 'left' }}>NIP. {snapshot.signatory.nip}</p>
         )}
       </div>
     </div>
   );
 }
 
-/** Bingkai pratinjau kertas dengan zoom mengikuti lebar container. */
+/** Isi satu halaman kertas sesuai rencana pemenggalan. */
+function DocPageContent({
+  snapshot,
+  plan,
+  pageIndex,
+  pageCount,
+  onLogoLoad
+}: {
+  snapshot: DocSnapshot;
+  plan: DocPagePlan;
+  pageIndex: number;
+  pageCount: number;
+  onLogoLoad?: () => void;
+}) {
+  const s = snapshot.style;
+  const isLast = pageIndex === pageCount - 1;
+  const signatureFirst = pageIndex > 0 && !plan.recipient && plan.bodyEnd === plan.bodyStart;
+  const indices: number[] = [];
+  for (let i = plan.bodyStart; i < plan.bodyEnd; i++) indices.push(i);
+  return (
+    <div className="relative flex h-full flex-col" style={{ color: '#111111' }}>
+      {pageIndex === 0 && s.headerEnabled && <DocKopBlock snapshot={snapshot} onLogoLoad={onLogoLoad} />}
+      {pageIndex === 0 && <DocMetaBlock snapshot={snapshot} />}
+      {plan.recipient && <DocRecipientBlock snapshot={snapshot} />}
+      <div className="space-y-[0.6em]">
+        {indices.map((i) => (
+          <DocBodyLine key={i} snapshot={snapshot} line={snapshot.bodyLines[i]} index={i} />
+        ))}
+      </div>
+      {plan.signature && <DocSignatureBlock snapshot={snapshot} firstOnPage={signatureFirst} />}
+      {isLast && (
+        <div className="mt-auto pt-[6mm]">
+          {s.footerText && (
+            <p className="text-center" style={{ fontSize: '0.75em', color: '#475569' }}>
+              {s.footerText}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Memenggal dokumen menjadi halaman-halaman setinggi kertas yang dipakai:
+ * tinggi tiap blok diukur pada lebar isi kertas yang sebenarnya, lalu baris
+ * badan mengalir halaman demi halaman. Pratinjau, cetak, dan PDF memakai
+ * pecahan yang sama persis.
+ */
+function DocPages({
+  snapshot,
+  renderPage
+}: {
+  snapshot: DocSnapshot;
+  renderPage: (content: ReactNode, pageIndex: number, pageCount: number) => ReactNode;
+}) {
+  const s = snapshot.style;
+  const paperPxW = snapshot.paper.widthMm * 3.779527559;
+  const paperPxH = snapshot.paper.heightMm * 3.779527559;
+  const contentW = Math.max(50, paperPxW - (s.marginLeftMm + s.marginRightMm) * 3.779527559);
+  const contentH = Math.max(50, paperPxH - (s.marginTopMm + s.marginBottomMm) * 3.779527559);
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const measuredKeyRef = useRef('');
+  const [nonce, setNonce] = useState(0);
+  const bumpLogo = () => setNonce((n) => n + 1);
+  const [plans, setPlans] = useState<DocPagePlan[]>(() => [
+    { recipient: Boolean(snapshot.recipient), bodyStart: 0, bodyEnd: snapshot.bodyLines.length, signature: true }
+  ]);
+  const snapshotKey = JSON.stringify(snapshot);
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const key = `${snapshotKey}|${nonce}`;
+    if (measuredKeyRef.current === key) return;
+    measuredKeyRef.current = key;
+    const unit = (name: string) => host.querySelector<HTMLElement>(`[data-doc-unit="${name}"]`);
+    const sigEl = unit('signature');
+    if (!sigEl) return;
+    const bodyEls = Array.from(host.querySelectorAll<HTMLElement>('[data-body-line]'));
+    const firstBodyTop = bodyEls[0]?.offsetTop;
+    const recipientEl = unit('recipient');
+    const preludeEnd = recipientEl?.offsetTop ?? firstBodyTop ?? sigEl.offsetTop;
+    const bodyHeights = bodyEls.map(
+      (el, i) => (i + 1 < bodyEls.length ? bodyEls[i + 1].offsetTop : sigEl.offsetTop) - el.offsetTop
+    );
+    setPlans(
+      paginateDocPages({
+        contentHeight: contentH,
+        preludeHeight: preludeEnd,
+        recipientHeight: recipientEl ? (firstBodyTop ?? sigEl.offsetTop) - recipientEl.offsetTop : undefined,
+        bodyHeights,
+        signatureHeight: sigEl.offsetHeight
+      })
+    );
+  }, [snapshotKey, nonce, contentH]);
+
+  return (
+    <>
+      <div
+        ref={hostRef}
+        aria-hidden
+        className="doc-measure-host"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: contentW,
+          visibility: 'hidden',
+          pointerEvents: 'none',
+          fontFamily: s.fontFamily,
+          fontSize: `${s.fontSize * (96 / 72)}px`,
+          lineHeight: s.lineSpacing
+        }}
+      >
+        <div className="flex flex-col" style={{ color: '#111111' }}>
+          {s.headerEnabled && (
+            <div data-doc-unit="kop">
+              <DocKopBlock snapshot={snapshot} onLogoLoad={bumpLogo} />
+            </div>
+          )}
+          <div data-doc-unit="meta">
+            <DocMetaBlock snapshot={snapshot} />
+          </div>
+          {snapshot.recipient && (
+            <div data-doc-unit="recipient">
+              <DocRecipientBlock snapshot={snapshot} />
+            </div>
+          )}
+          <div className="space-y-[0.6em]">
+            {snapshot.bodyLines.map((line, i) => (
+              <DocBodyLine key={i} snapshot={snapshot} line={line} index={i} />
+            ))}
+          </div>
+          <div data-doc-unit="signature">
+            <DocSignatureBlock snapshot={snapshot} />
+          </div>
+        </div>
+      </div>
+      {plans.map((plan, i) => (
+        <Fragment key={i}>
+          {renderPage(
+            <DocPageContent snapshot={snapshot} plan={plan} pageIndex={i} pageCount={plans.length} onLogoLoad={bumpLogo} />,
+            i,
+            plans.length
+          )}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/** Bingkai pratinjau kertas dengan zoom mengikuti lebar container; halaman berlebih ditampilkan di bawahnya. */
 function DocPreviewFrame({ snapshot, zoomPct = 100 }: { snapshot: DocSnapshot; zoomPct?: number }) {
   const [ref, width] = useMeasuredWidth();
   const paperPxW = snapshot.paper.widthMm * 3.779527559;
@@ -314,22 +478,29 @@ function DocPreviewFrame({ snapshot, zoomPct = 100 }: { snapshot: DocSnapshot; z
   const s = snapshot.style;
   return (
     <div ref={ref} className="w-full overflow-x-auto pb-2">
-      <div className="relative mx-auto" style={{ width: frameW, height: paperPxH * scale }}>
-        <div
-          className="absolute left-0 top-0 origin-top-left bg-white shadow-xl ring-1 ring-slate-200"
-          style={{
-            width: paperPxW,
-            height: paperPxH,
-            padding: `${s.marginTopMm * 3.779527559}px ${s.marginRightMm * 3.779527559}px ${s.marginBottomMm * 3.779527559}px ${s.marginLeftMm * 3.779527559}px`,
-            boxSizing: 'border-box',
-            fontFamily: s.fontFamily,
-            fontSize: `${s.fontSize * (96 / 72)}px`,
-            lineHeight: s.lineSpacing,
-            transform: `scale(${scale})`
-          }}
-        >
-          <DocPaperContent snapshot={snapshot} />
-        </div>
+      <div className="mx-auto flex flex-col items-center gap-4" style={{ width: frameW }}>
+        <DocPages
+          snapshot={snapshot}
+          renderPage={(content) => (
+            <div className="relative shrink-0" style={{ width: frameW, height: paperPxH * scale }}>
+              <div
+                className="absolute left-0 top-0 origin-top-left bg-white shadow-xl ring-1 ring-slate-200"
+                style={{
+                  width: paperPxW,
+                  height: paperPxH,
+                  padding: `${s.marginTopMm * 3.779527559}px ${s.marginRightMm * 3.779527559}px ${s.marginBottomMm * 3.779527559}px ${s.marginLeftMm * 3.779527559}px`,
+                  boxSizing: 'border-box',
+                  fontFamily: s.fontFamily,
+                  fontSize: `${s.fontSize * (96 / 72)}px`,
+                  lineHeight: s.lineSpacing,
+                  transform: `scale(${scale})`
+                }}
+              >
+                {content}
+              </div>
+            </div>
+          )}
+        />
       </div>
     </div>
   );
@@ -765,31 +936,40 @@ export function SiasDocumentsPage() {
     );
   };
 
-  const downloadPdf = async (snapshot: DocSnapshot, doc: SiasDocument | null) => {
-    setPrintSnapshot(snapshot);
-    await wait(300);
-    const el = document.querySelector<HTMLElement>('.sias-doc-page');
-    if (!el) throw new Error('Lembar cetak belum siap. Coba lagi.');
+  const buildSnapshotPdf = async (snapshot: DocSnapshot, pixelRatio: number, quality: number) => {
+    const pageEls = Array.from(document.querySelectorAll<HTMLElement>('.sias-doc-page'));
+    if (!pageEls.length) throw new Error('Lembar cetak belum siap. Coba lagi.');
     document.body.classList.add('pdf-exporting');
     try {
       await wait(80);
       const { toJpeg } = await import('html-to-image');
       const { jsPDF } = await import('jspdf');
       const { widthMm, heightMm } = snapshot.paper;
-      const img = await toJpeg(el, { pixelRatio: 2.5, quality: 0.95, backgroundColor: '#ffffff' });
-      const pdf = new jsPDF({ orientation: widthMm >= heightMm ? 'landscape' : 'portrait', unit: 'mm', format: [widthMm, heightMm] });
-      pdf.addImage(img, 'JPEG', 0, 0, widthMm, heightMm);
-      const baseName = sanitizeFileName(snapshot.letterNumber || snapshot.title || snapshot.templateName);
-      pdf.save(`${baseName}.pdf`);
-      archiveToDriveInBackground(
-        pdf.output('blob'),
-        siasFolderFor(snapshot.categoryName, snapshot.docDate.slice(0, 4), true),
-        datedDriveFileName(snapshot.docDate, `${baseName}.pdf`)
-      );
-      await logAudit('downloaded_pdf', doc);
+      const orientation = widthMm >= heightMm ? 'landscape' : 'portrait';
+      const pdf = new jsPDF({ orientation, unit: 'mm', format: [widthMm, heightMm] });
+      for (let i = 0; i < pageEls.length; i++) {
+        const img = await toJpeg(pageEls[i], { pixelRatio, quality, backgroundColor: '#ffffff' });
+        if (i > 0) pdf.addPage([widthMm, heightMm], orientation);
+        pdf.addImage(img, 'JPEG', 0, 0, widthMm, heightMm);
+      }
+      return pdf;
     } finally {
       document.body.classList.remove('pdf-exporting');
     }
+  };
+
+  const downloadPdf = async (snapshot: DocSnapshot, doc: SiasDocument | null) => {
+    setPrintSnapshot(snapshot);
+    await wait(300);
+    const pdf = await buildSnapshotPdf(snapshot, 2.5, 0.95);
+    const baseName = sanitizeFileName(snapshot.letterNumber || snapshot.title || snapshot.templateName);
+    pdf.save(`${baseName}.pdf`);
+    archiveToDriveInBackground(
+      pdf.output('blob'),
+      siasFolderFor(snapshot.categoryName, snapshot.docDate.slice(0, 4), true),
+      datedDriveFileName(snapshot.docDate, `${baseName}.pdf`)
+    );
+    await logAudit('downloaded_pdf', doc);
   };
 
   const downloadDocx = async (snapshot: DocSnapshot, doc: SiasDocument | null) => {
@@ -1163,26 +1343,8 @@ export function SiasDocumentsPage() {
     setSamplePdf({ title: tpl.name, url: null });
     setPrintSnapshot(snapshot);
     await wait(300);
-    const el = document.querySelector<HTMLElement>('.sias-doc-page');
-    if (!el) {
-      setSamplePdf(null);
-      setPrintSnapshot(null);
-      setActionError('Lembar contoh belum siap. Coba lagi.');
-      return;
-    }
-    document.body.classList.add('pdf-exporting');
     try {
-      await wait(80);
-      const { toJpeg } = await import('html-to-image');
-      const { jsPDF } = await import('jspdf');
-      const { widthMm, heightMm } = snapshot.paper;
-      const img = await toJpeg(el, { pixelRatio: 2, quality: 0.92, backgroundColor: '#ffffff' });
-      const pdf = new jsPDF({
-        orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
-        unit: 'mm',
-        format: [widthMm, heightMm]
-      });
-      pdf.addImage(img, 'JPEG', 0, 0, widthMm, heightMm);
+      const pdf = await buildSnapshotPdf(snapshot, 2, 0.92);
       const url = URL.createObjectURL(pdf.output('blob'));
       setSamplePdf((prev) => (prev ? { ...prev, url } : prev));
     } catch (caught) {
@@ -2562,24 +2724,31 @@ export function SiasDocumentsPage() {
         createPortal(
           <div className="print-sheet-root">
             <style>{`@page { size: ${printSnapshot.paper.widthMm}mm ${printSnapshot.paper.heightMm}mm; margin: 0; ${printSnapshot.style.showPageNumbers ? '@bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; }' : ''} }`}</style>
-            <div
-              className="print-page sias-doc-page"
-              style={{
-                boxSizing: 'border-box',
-                width: `${printSnapshot.paper.widthMm}mm`,
-                height: `${printSnapshot.paper.heightMm}mm`,
-                padding: `${printSnapshot.style.marginTopMm}mm ${printSnapshot.style.marginRightMm}mm ${printSnapshot.style.marginBottomMm}mm ${printSnapshot.style.marginLeftMm}mm`,
-                fontFamily: printSnapshot.style.fontFamily,
-                fontSize: `${printSnapshot.style.fontSize * (96 / 72)}px`,
-                lineHeight: printSnapshot.style.lineSpacing,
-                background: '#ffffff',
-                color: '#111111',
-                position: 'relative',
-                overflow: 'hidden'
-              }}
-            >
-              <DocPaperContent snapshot={printSnapshot} />
-            </div>
+            <DocPages
+              snapshot={printSnapshot}
+              renderPage={(content, pageIndex, pageCount) => (
+                <div
+                  className="print-page sias-doc-page"
+                  style={{
+                    boxSizing: 'border-box',
+                    width: `${printSnapshot.paper.widthMm}mm`,
+                    height: `${printSnapshot.paper.heightMm}mm`,
+                    padding: `${printSnapshot.style.marginTopMm}mm ${printSnapshot.style.marginRightMm}mm ${printSnapshot.style.marginBottomMm}mm ${printSnapshot.style.marginLeftMm}mm`,
+                    fontFamily: printSnapshot.style.fontFamily,
+                    fontSize: `${printSnapshot.style.fontSize * (96 / 72)}px`,
+                    lineHeight: printSnapshot.style.lineSpacing,
+                    background: '#ffffff',
+                    color: '#111111',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    pageBreakAfter: pageIndex < pageCount - 1 ? 'always' : undefined,
+                    breakAfter: pageIndex < pageCount - 1 ? 'page' : undefined
+                  }}
+                >
+                  {content}
+                </div>
+              )}
+            />
           </div>,
           document.body
         )}

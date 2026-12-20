@@ -168,6 +168,10 @@ body.pdf-exporting .print-sheet-root {
   .print-page {
     overflow: hidden;
   }
+
+  .doc-measure-host {
+    display: none !important;
+  }
 }
 
 /*

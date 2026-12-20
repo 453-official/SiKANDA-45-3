@@ -7,6 +7,7 @@ import {
   formatLetterNumber,
   formatTanggalPanjang,
   normalizeFieldsSchema,
+  paginateDocPages,
   prefillTemplateFields,
   classifyOfficialLine,
   placeFromAddress,
@@ -202,6 +203,50 @@ describe('render badan dan snapshot', () => {
     ).map((line) => line.text);
     expect(skLines).toContain('Ditetapkan di : Kab. Lamongan');
     expect(skLines).toContain('Pada tanggal : 17 Desember 2026');
+  });
+});
+
+describe('pemenggalan halaman dokumen', () => {
+  it('memuat semua dalam satu halaman bila cukup', () => {
+    expect(
+      paginateDocPages({ contentHeight: 100, preludeHeight: 20, recipientHeight: 10, bodyHeights: [20, 20], signatureHeight: 15 })
+    ).toEqual([{ recipient: true, bodyStart: 0, bodyEnd: 2, signature: true }]);
+  });
+
+  it('mengalirkan baris berlebih ke halaman berikutnya mengikuti tinggi kertas', () => {
+    expect(
+      paginateDocPages({ contentHeight: 100, preludeHeight: 20, bodyHeights: [40, 40, 40], signatureHeight: 15 })
+    ).toEqual([
+      { recipient: false, bodyStart: 0, bodyEnd: 2, signature: false },
+      { recipient: false, bodyStart: 2, bodyEnd: 3, signature: true }
+    ]);
+  });
+
+  it('tidak memotong blok tanda tangan: pindah utuh bila halaman penuh', () => {
+    expect(
+      paginateDocPages({ contentHeight: 100, preludeHeight: 20, bodyHeights: [70], signatureHeight: 15 })
+    ).toEqual([
+      { recipient: false, bodyStart: 0, bodyEnd: 1, signature: false },
+      { recipient: false, bodyStart: 1, bodyEnd: 1, signature: true }
+    ]);
+  });
+
+  it('penerima ikut pindah bila ruang halaman pertama tidak cukup', () => {
+    expect(
+      paginateDocPages({ contentHeight: 100, preludeHeight: 80, recipientHeight: 30, bodyHeights: [10], signatureHeight: 10 })
+    ).toEqual([
+      { recipient: false, bodyStart: 0, bodyEnd: 0, signature: false },
+      { recipient: true, bodyStart: 0, bodyEnd: 1, signature: true }
+    ]);
+  });
+
+  it('baris tunggal selebar halaman tetap ditempatkan sendiri tanpa menggantung', () => {
+    expect(
+      paginateDocPages({ contentHeight: 100, preludeHeight: 10, bodyHeights: [150, 10], signatureHeight: 10 })
+    ).toEqual([
+      { recipient: false, bodyStart: 0, bodyEnd: 1, signature: false },
+      { recipient: false, bodyStart: 1, bodyEnd: 2, signature: true }
+    ]);
   });
 });
 

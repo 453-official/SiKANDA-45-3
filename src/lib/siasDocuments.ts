@@ -534,6 +534,56 @@ export function buildDocumentSnapshot(input: BuildSnapshotInput): DocSnapshot {
   };
 }
 
+/** Rencana satu halaman hasil pemenggalan dokumen. */
+export interface DocPagePlan {
+  recipient: boolean;
+  bodyStart: number;
+  bodyEnd: number;
+  signature: boolean;
+}
+
+/**
+ * Membagi dokumen menjadi halaman-halaman setinggi kertas: kop+meta selalu di
+ * halaman pertama, baris badan mengalir halaman demi halaman, dan blok tanda
+ * tangan tidak pernah terpotong (pindah utuh ke halaman berikutnya bila penuh).
+ * Tinggi tiap unit adalah jaraknya ke unit berikutnya pada aliran ukur.
+ */
+export function paginateDocPages(input: {
+  contentHeight: number;
+  preludeHeight: number;
+  recipientHeight?: number;
+  bodyHeights: number[];
+  signatureHeight: number;
+}): DocPagePlan[] {
+  const pages: DocPagePlan[] = [{ recipient: false, bodyStart: 0, bodyEnd: 0, signature: false }];
+  let y = Math.max(0, input.preludeHeight);
+  let packedOnPage = false;
+  const newPage = () => {
+    pages.push({ recipient: false, bodyStart: pages.length ? pages[pages.length - 1].bodyEnd : 0, bodyEnd: pages.length ? pages[pages.length - 1].bodyEnd : 0, signature: false });
+    y = 0;
+    packedOnPage = false;
+  };
+  const fits = (h: number) => y + h <= input.contentHeight || h >= input.contentHeight;
+
+  if (input.recipientHeight && input.recipientHeight > 0) {
+    if (!fits(input.recipientHeight) && (packedOnPage || y > 0)) newPage();
+    pages[pages.length - 1].recipient = true;
+    y += input.recipientHeight;
+    packedOnPage = true;
+  }
+  input.bodyHeights.forEach((h, index) => {
+    if (!fits(h) && (packedOnPage || y > 0)) newPage();
+    const page = pages[pages.length - 1];
+    if (index === 0 || page.bodyEnd === 0) page.bodyStart = index;
+    page.bodyEnd = index + 1;
+    y += h;
+    packedOnPage = true;
+  });
+  if (!fits(input.signatureHeight) && (packedOnPage || y > 0)) newPage();
+  pages[pages.length - 1].signature = true;
+  return pages;
+}
+
 /** Baris-baris teks snapshot untuk ekspor DOCX (kop, nomor, badan, tanda tangan). */
 export interface DocxLine {
   text: string;
