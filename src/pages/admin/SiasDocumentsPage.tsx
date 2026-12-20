@@ -153,8 +153,8 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
     <div className="relative flex h-full flex-col" style={{ color: '#111111' }}>
       {s.headerEnabled && (
         <>
-          <div className="flex items-start gap-[5mm]">
-            {snapshot.kop.logoUrl && <img src={snapshot.kop.logoUrl} alt="" style={{ width: '18mm', height: 'auto', objectFit: 'contain' }} />}
+          <div className="flex items-center gap-[5mm]">
+            {snapshot.kop.logoUrl && <img src={snapshot.kop.logoUrl} alt="" style={{ width: '22mm', height: 'auto', objectFit: 'contain' }} />}
             <div className="min-w-0 flex-1 text-center">
               {level && (
                 <p className="uppercase" style={{ fontSize: '0.9em', fontWeight: 600, letterSpacing: '0.14em', lineHeight: 1.3 }}>
@@ -188,7 +188,7 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
                 </p>
               )}
             </div>
-            {snapshot.kop.logoUrl && <div style={{ width: '18mm' }} aria-hidden />}
+            {snapshot.kop.logoUrl && <div style={{ width: '22mm' }} aria-hidden />}
           </div>
           {s.headerLine && (
             <div
