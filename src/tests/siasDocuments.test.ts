@@ -9,6 +9,7 @@ import {
   normalizeFieldsSchema,
   prefillTemplateFields,
   classifyOfficialLine,
+  placeFromAddress,
   renderBodyLines,
   schoolLevelLabel,
   slugifyFieldKey,
@@ -157,7 +158,7 @@ describe('render badan dan snapshot', () => {
     const docxLines = snapshotToDocxLines(snap).map((line) => line.text);
     expect(docxLines).toContain('NPSN : 12345678');
     expect(docxLines).toContain('TERAKREDITASI');
-    expect(docxLines.some((line) => line.includes('Email: smp@x.id') && line.includes('Website: smp.x.id'))).toBe(true);
+    expect(docxLines.some((line) => line.includes('Email : smp@x.id') && line.includes('Website : smp.x.id'))).toBe(true);
   });
 });
 
@@ -172,6 +173,14 @@ describe('klasifikasi baris naskah dinas', () => {
     expect(classifyOfficialLine('KEDUA: Panitia bertanggung jawab ...')).toBe('diktum');
     expect(classifyOfficialLine('Dengan hormat,')).toBe('normal');
     expect(classifyOfficialLine('- daftar biasa')).toBe('normal');
+  });
+});
+
+describe('tempat surat', () => {
+  it('mengambil kecamatan ringkas dari alamat sekolah', () => {
+    expect(placeFromAddress('Desa Majenang, Kec. Kedungpring, Kab. Lamongan, Jawa Timur 62272')).toBe('Kedungpring');
+    expect(placeFromAddress('Jl. Raya Waduk Gondang, Majenang')).toBe('Jl. Raya Waduk Gondang');
+    expect(placeFromAddress('')).toBe('');
   });
 });
 

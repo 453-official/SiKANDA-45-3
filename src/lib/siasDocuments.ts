@@ -362,6 +362,17 @@ function stringifyValue(value: unknown): string {
   return String(value);
 }
 
+/** Tempat surat ringkas dari alamat sekolah (mis. "Kedungpring"). */
+export function placeFromAddress(address: string): string {
+  const parts = String(address ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const kecamatan = parts.find((part) => /^kec\.?\s/i.test(part));
+  if (kecamatan) return kecamatan.replace(/^kec\.?\s*/i, '');
+  return parts[0] ?? '';
+}
+
 /** Nama jenjang dari nama sekolah, untuk baris pertama kop resmi. */
 export function schoolLevelLabel(schoolName: string): string {
   const name = (schoolName ?? '').trim().toUpperCase();
@@ -516,7 +527,6 @@ export interface DocxLine {
 export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
   const lines: DocxLine[] = [];
   if (snapshot.style.headerEnabled) {
-    if (snapshot.kop.foundationName) lines.push({ text: snapshot.kop.foundationName, align: 'center', sizePt: 10 });
     const level = schoolLevelLabel(snapshot.kop.schoolName);
     if (level) lines.push({ text: level, bold: true, align: 'center', sizePt: 11 });
     lines.push({ text: snapshot.kop.schoolName.toUpperCase(), bold: true, align: 'center', sizePt: 16 });
@@ -524,14 +534,16 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     if (snapshot.kop.accreditation && !(snapshot.kop.identityLine ?? '').includes(snapshot.kop.accreditation)) {
       lines.push({ text: snapshot.kop.accreditation, bold: true, align: 'center', sizePt: 11 });
     }
-    if (snapshot.kop.address) lines.push({ text: snapshot.kop.address, align: 'center', sizePt: 10 });
+    const addressLine = [snapshot.kop.address, snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '']
+      .filter(Boolean)
+      .join(' ');
+    if (addressLine) lines.push({ text: addressLine, align: 'center', sizePt: 10 });
     const contact = [
-      snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '',
-      snapshot.kop.email ? `Email: ${snapshot.kop.email}` : '',
-      snapshot.kop.website ? `Website: ${snapshot.kop.website}` : ''
+      snapshot.kop.email ? `Email : ${snapshot.kop.email}` : '',
+      snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''
     ]
       .filter(Boolean)
-      .join('  ·  ');
+      .join('   ');
     if (contact) lines.push({ text: contact, align: 'center', sizePt: 9 });
     lines.push({ text: '' });
   }
@@ -570,14 +582,14 @@ export function snapshotToDocxLines(snapshot: DocSnapshot): DocxLine[] {
     const tanggalLine = [snapshot.place, formatTanggalPanjang(snapshot.docDate, snapshot.style.dateFormat)]
       .filter(Boolean)
       .join(', ');
-    if (tanggalLine) lines.push({ text: tanggalLine, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
+    if (tanggalLine) lines.push({ text: tanggalLine, align: 'left' });
   }
-  lines.push({ text: snapshot.signatory.role, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
+  lines.push({ text: snapshot.signatory.role, align: 'left' });
   lines.push({ text: '' });
   lines.push({ text: '' });
-  lines.push({ text: snapshot.signatory.name, bold: true, underline: true, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
+  lines.push({ text: snapshot.signatory.name, bold: true, underline: true, align: 'left' });
   if (snapshot.signatory.nip) {
-    lines.push({ text: `NIP. ${snapshot.signatory.nip}`, align: snapshot.style.signatoryPosition === 'left' ? 'left' : 'right' });
+    lines.push({ text: `NIP. ${snapshot.signatory.nip}`, align: 'left' });
   }
   return lines;
 }

@@ -189,6 +189,15 @@ export interface ActivityAgenda {
   updated_at: string;
 }
 
+/** Profil penandatangan dokumen yang disimpan di Pengaturan Dokumen. */
+export interface DocSignerProfile {
+  id: string;
+  label: string;
+  name: string;
+  role: string;
+  nip: string;
+}
+
 /** Referensi hukum global (perpustakaan regulasi) yang dapat dipakai ulang. */
 export interface LegalReference {
   id: string;
@@ -401,6 +410,7 @@ export interface SchoolSettings {
   doc_institution_code: string;
   doc_default_paper: string;
   doc_header_identity: string;
+  doc_signers: DocSignerProfile[];
   nss: string | null;
   nds: string | null;
   nis_number: string | null;

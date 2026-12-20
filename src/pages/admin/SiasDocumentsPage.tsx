@@ -79,6 +79,7 @@ import {
   formatLetterNumber,
   classifyOfficialLine,
   formatTanggalPanjang,
+  placeFromAddress,
   schoolLevelLabel,
   normalizeFieldsSchema,
   renderBodyLines,
@@ -105,6 +106,7 @@ import {
 } from '../../lib/siasWorkflow';
 import { todayInJakarta } from '../../lib/time';
 import type { SiasStaff } from '../../lib/sias';
+import type { DocSignerProfile } from '../../lib/types';
 
 type Tab = 'dashboard' | 'buat' | 'pustaka' | 'arsip' | 'penomoran' | 'editor' | 'pengaturan';
 
@@ -152,9 +154,6 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
           <div className="flex items-start gap-[5mm]">
             {snapshot.kop.logoUrl && <img src={snapshot.kop.logoUrl} alt="" style={{ width: '18mm', height: 'auto', objectFit: 'contain' }} />}
             <div className="min-w-0 flex-1 text-center">
-              {snapshot.kop.foundationName && (
-                <p style={{ fontSize: '0.78em', lineHeight: 1.3 }}>{snapshot.kop.foundationName}</p>
-              )}
               {level && (
                 <p className="uppercase" style={{ fontSize: '0.9em', fontWeight: 600, letterSpacing: '0.14em', lineHeight: 1.3 }}>
                   {level}
@@ -169,16 +168,18 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
                   {snapshot.kop.accreditation}
                 </p>
               )}
-              {snapshot.kop.address && <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>{snapshot.kop.address}</p>}
-              {(snapshot.kop.phone || snapshot.kop.email || snapshot.kop.website) && (
+              {(snapshot.kop.address || snapshot.kop.phone) && (
+                <p style={{ fontSize: '0.78em', lineHeight: 1.35 }}>
+                  {snapshot.kop.address}
+                  {snapshot.kop.address && snapshot.kop.phone ? ' ' : ''}
+                  {snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : ''}
+                </p>
+              )}
+              {(snapshot.kop.email || snapshot.kop.website) && (
                 <p style={{ fontSize: '0.74em', lineHeight: 1.35 }}>
-                  {[
-                    snapshot.kop.phone ? `Telp. ${snapshot.kop.phone}` : '',
-                    snapshot.kop.email ? `Email: ${snapshot.kop.email}` : '',
-                    snapshot.kop.website ? `Website: ${snapshot.kop.website}` : ''
-                  ]
-                    .filter(Boolean)
-                    .join('  ·  ')}
+                  {snapshot.kop.email ? `Email : ${snapshot.kop.email}` : ''}
+                  {snapshot.kop.email && snapshot.kop.website ? '   ' : ''}
+                  {snapshot.kop.website ? `Website : ${snapshot.kop.website}` : ''}
                 </p>
               )}
             </div>
@@ -256,16 +257,16 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
       <div className="mt-[10mm] flex" style={{ justifyContent: s.signatoryPosition === 'left' ? 'flex-start' : 'flex-end' }}>
         <div style={{ width: '55%' }}>
           {isDecisionDoc ? (
-            <div style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>
+            <div style={{ textAlign: 'left' }}>
               <p>Ditetapkan di : {snapshot.place || '–'}</p>
               <p>Pada tanggal : {formatTanggalPanjang(snapshot.docDate, s.dateFormat)}</p>
             </div>
           ) : (
-            <p style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>
+            <p style={{ textAlign: 'left' }}>
               {[snapshot.place, formatTanggalPanjang(snapshot.docDate, s.dateFormat)].filter(Boolean).join(', ')}
             </p>
           )}
-          <p style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>{snapshot.signatory.role},</p>
+          <p style={{ textAlign: 'left' }}>{snapshot.signatory.role},</p>
           {s.showStampArea && (
             <div
               aria-hidden
@@ -276,11 +277,11 @@ function DocPaperContent({ snapshot }: { snapshot: DocSnapshot }) {
             </div>
           )}
           <div style={{ height: s.showStampArea ? '4mm' : '16mm' }} />
-          <p className="font-bold underline" style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>
+          <p className="font-bold underline" style={{ textAlign: 'left' }}>
             {snapshot.signatory.name}
           </p>
           {snapshot.signatory.nip && (
-            <p style={{ textAlign: s.signatoryPosition === 'left' ? 'left' : 'center' }}>NIP. {snapshot.signatory.nip}</p>
+            <p style={{ textAlign: 'left' }}>NIP. {snapshot.signatory.nip}</p>
           )}
         </div>
       </div>
@@ -472,6 +473,7 @@ export function SiasDocumentsPage() {
     school_name: '',
     foundation_name: '',
     doc_header_identity: '',
+    doc_signers: [] as DocSignerProfile[],
     address: '',
     phone: '',
     email: '',
@@ -525,6 +527,7 @@ export function SiasDocumentsPage() {
       school_name: data.settings.school_name,
       foundation_name: data.settings.foundation_name ?? '',
       doc_header_identity: data.settings.doc_header_identity ?? '',
+      doc_signers: Array.isArray(data.settings.doc_signers) ? data.settings.doc_signers : [],
       address: data.settings.address ?? '',
       phone: data.settings.phone ?? '',
       email: data.settings.email ?? '',
@@ -534,7 +537,7 @@ export function SiasDocumentsPage() {
       doc_default_paper: data.settings.doc_default_paper ?? 'A4'
     });
     setSignatoryName((prev) => prev || data.settings?.principal_name || '');
-    setDocPlace((prev) => prev || (data.settings?.address ?? '').split('-')[0]?.trim() || '');
+    setDocPlace((prev) => prev || placeFromAddress(data.settings?.address ?? ''));
   }, [data?.settings]);
 
   const logAudit = async (action: string, doc: SiasDocument | null, details?: Record<string, unknown>) => {
@@ -990,6 +993,7 @@ export function SiasDocumentsPage() {
         doc_default_paper: settingsForm.doc_default_paper,
         address: settingsForm.address.trim() || null,
         doc_header_identity: settingsForm.doc_header_identity.trim(),
+        doc_signers: settingsForm.doc_signers,
         npsn: current?.npsn ?? null,
         phone: settingsForm.phone.trim() || null,
         email: settingsForm.email.trim() || null,
@@ -1004,6 +1008,12 @@ export function SiasDocumentsPage() {
       });
       if (saveError) throw new Error(errorMessage(saveError));
     }, 'Pengaturan dokumen disimpan.');
+
+  const patchSigner = (index: number, patch: Partial<DocSignerProfile>) =>
+    setSettingsForm((prev) => ({
+      ...prev,
+      doc_signers: prev.doc_signers.map((item, i) => (i === index ? { ...item, ...patch } : item))
+    }));
 
   const saveCategory = () =>
     run(async () => {
@@ -1411,6 +1421,32 @@ export function SiasDocumentsPage() {
                   )}
                   <div className="rounded-xl bg-slate-50 p-3">
                     <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Penandatangan</p>
+                    <div className="mb-3 max-w-md">
+                      <Field
+                        label="Profil penandatangan"
+                        hint="Diatur di Pengaturan Dokumen; pilih untuk mengisi nama, jabatan, dan NIP."
+                      >
+                        <SelectInput
+                          value=""
+                          onChange={(event) => {
+                            const signer = (data?.settings?.doc_signers ?? []).find(
+                              (item) => item.id === event.target.value
+                            );
+                            if (!signer) return;
+                            setSignatoryName(signer.name);
+                            setSignatoryRole(signer.role);
+                            setSignatoryNip(signer.nip);
+                          }}
+                        >
+                          <option value="">– Pilih profil –</option>
+                          {(data?.settings?.doc_signers ?? []).map((signer) => (
+                            <option key={signer.id} value={signer.id}>
+                              {signer.label} · {signer.name}
+                            </option>
+                          ))}
+                        </SelectInput>
+                      </Field>
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-3">
                       <Field label="Nama penandatangan">
                         <TextInput value={signatoryName} onChange={(e) => setSignatoryName(e.target.value)} />
@@ -2059,6 +2095,98 @@ export function SiasDocumentsPage() {
                     <Save className="h-4 w-4" aria-hidden /> Simpan identitas
                   </Button>
                   {!canManage && <p className="self-center text-xs text-slate-500">Perubahan identitas hanya oleh Super Administrator.</p>}
+                </div>
+              </Card>
+              <Card>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-heading text-base font-bold text-slate-900">Penandatangan tersimpan</h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Profil untuk kepala sekolah, panitia, komite, pengawas sekolah, dan lainnya. Dipilih saat
+                      membuat dokumen agar nama, jabatan, dan NIP terisi otomatis.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={!canManage}
+                    onClick={() =>
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        doc_signers: [
+                          ...prev.doc_signers,
+                          {
+                            id: `signer-${Date.now().toString(36)}`,
+                            label: 'Penandatangan baru',
+                            name: '',
+                            role: '',
+                            nip: ''
+                          }
+                        ]
+                      }))
+                    }
+                  >
+                    + Tambah penandatangan
+                  </Button>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {settingsForm.doc_signers.length === 0 ? (
+                    <p className="text-xs text-slate-500">Belum ada profil penandatangan.</p>
+                  ) : (
+                    settingsForm.doc_signers.map((signer, index) => (
+                      <div
+                        key={signer.id}
+                        className="grid gap-2 rounded-xl border border-slate-200 p-2 sm:grid-cols-[1fr_1.4fr_1.6fr_1fr_auto]"
+                      >
+                        <TextInput
+                          value={signer.label}
+                          disabled={!canManage}
+                          aria-label="Label penandatangan"
+                          placeholder="Label (Kepala Sekolah)"
+                          onChange={(event) => patchSigner(index, { label: event.target.value })}
+                        />
+                        <TextInput
+                          value={signer.name}
+                          disabled={!canManage}
+                          aria-label="Nama penandatangan"
+                          placeholder="Nama"
+                          onChange={(event) => patchSigner(index, { name: event.target.value })}
+                        />
+                        <TextInput
+                          value={signer.role}
+                          disabled={!canManage}
+                          aria-label="Jabatan penandatangan"
+                          placeholder="Jabatan"
+                          onChange={(event) => patchSigner(index, { role: event.target.value })}
+                        />
+                        <TextInput
+                          value={signer.nip}
+                          disabled={!canManage}
+                          aria-label="NIP penandatangan"
+                          placeholder="NIP"
+                          onChange={(event) => patchSigner(index, { nip: event.target.value })}
+                        />
+                        <Button
+                          variant="ghost"
+                          className="text-rose-700 hover:bg-rose-50"
+                          disabled={!canManage}
+                          aria-label={`Hapus ${signer.label}`}
+                          onClick={() =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              doc_signers: prev.doc_signers.filter((_, i) => i !== index)
+                            }))
+                          }
+                        >
+                          Hapus
+                        </Button>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="mt-3">
+                  <Button onClick={() => void saveDocSettings()} loading={busy} disabled={!canManage}>
+                    <Save className="h-4 w-4" aria-hidden /> Simpan penandatangan
+                  </Button>
                 </div>
               </Card>
               <Card>
