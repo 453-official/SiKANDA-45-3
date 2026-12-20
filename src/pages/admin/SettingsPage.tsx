@@ -553,6 +553,10 @@ export function SettingsPage() {
                 <dt className="text-slate-500">Versi aplikasi</dt>
                 <dd className="font-mono text-xs font-medium">{APP_VERSION}</dd>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <dt className="text-xs text-slate-500">Dikembangkan oleh</dt>
+                <dd className="text-right text-xs text-slate-500">M. Khasan Bisri, S.Kom</dd>
+              </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-slate-500">ID perangkat lokal</dt>
                 <dd className="break-all font-mono text-xs">{getDeviceIdentifier()}</dd>
