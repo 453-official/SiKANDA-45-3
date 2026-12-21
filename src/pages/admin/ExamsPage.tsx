@@ -16,6 +16,7 @@ import {
 import { ExamAttendanceSheet } from '../../components/ExamAttendanceSheet';
 import { ExamCardSheet } from '../../components/ExamCardSheet';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import {
   createExam,
   createExamSchedule,
@@ -69,6 +70,7 @@ interface ExamForm {
 }
 
 export function ExamsPage() {
+  const canWrite = useAdminModuleWrite('kegiatan');
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [exams, subjects, classes, years, teachers, students, settings] = await Promise.all([
       getExams(),
@@ -396,7 +398,7 @@ export function ExamsPage() {
             )}
           </p>
         </div>
-        <Button variant="secondary" onClick={() => openExamForm(exam)}>Ubah ujian</Button>
+        <Button variant="secondary" disabled={!canWrite} onClick={() => openExamForm(exam)}>Ubah ujian</Button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {TABS.map((item) => {
@@ -427,7 +429,7 @@ export function ExamsPage() {
       <PageHeader
         title="Manajemen Ujian"
         subtitle="Ujian, jadwal per kelas, nomor peserta otomatis, daftar hadir, dan kartu peserta."
-        action={<Button onClick={() => openExamForm()}><Plus className="h-4 w-4" /> Buat ujian</Button>}
+        action={canWrite ? <Button onClick={() => openExamForm()}><Plus className="h-4 w-4" /> Buat ujian</Button> : undefined}
       />
       <ErrorBanner message={error} />
       {loading && <LoadingState />}
@@ -481,7 +483,8 @@ export function ExamsPage() {
                             <button
                               type="button"
                               aria-label={`Hapus ${item.name}`}
-                              className="rounded-lg p-2 text-rose-500 hover:bg-rose-50"
+                              disabled={!canWrite}
+                              className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 disabled:opacity-40"
                               onClick={() => removeExam(item)}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -542,7 +545,7 @@ export function ExamsPage() {
                     </SelectInput>
                   </Field>
                   <div className="flex items-end">
-                    <Button type="submit" disabled={scheduleBusy} className="w-full">
+                    <Button type="submit" disabled={!canWrite || scheduleBusy} className="w-full">
                       {scheduleBusy ? 'Menyimpan…' : 'Tambah jadwal'}
                     </Button>
                   </div>
@@ -579,7 +582,7 @@ export function ExamsPage() {
                               : <span className="text-slate-400">–</span>}
                           </td>
                           <td className="py-2 text-right">
-                            <button type="button" aria-label="Hapus jadwal" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeSchedule(item)}>
+                            <button type="button" aria-label="Hapus jadwal" disabled={!canWrite} className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 disabled:opacity-40" onClick={() => removeSchedule(item)}>
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </td>
@@ -597,10 +600,10 @@ export function ExamsPage() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Peserta ujian</h2>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={generateParticipants} disabled={participantBusy || schedules.length === 0}>
+                  <Button variant="secondary" onClick={generateParticipants} disabled={!canWrite || participantBusy || schedules.length === 0}>
                     <Users className="h-4 w-4" /> Tambah dari jadwal
                   </Button>
-                  <Button variant="secondary" onClick={renumberParticipants} disabled={participantBusy || participants.length === 0}>
+                  <Button variant="secondary" onClick={renumberParticipants} disabled={!canWrite || participantBusy || participants.length === 0}>
                     Atur ulang nomor
                   </Button>
                 </div>
@@ -649,7 +652,7 @@ export function ExamsPage() {
                               />
                             </td>
                             <td className="py-2 text-right">
-                              <button type="button" aria-label="Hapus peserta" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeParticipant(item)}>
+                              <button type="button" aria-label="Hapus peserta" disabled={!canWrite} className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 disabled:opacity-40" onClick={() => removeParticipant(item)}>
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </td>
@@ -755,7 +758,7 @@ export function ExamsPage() {
             {examFormError && <p className="text-sm text-rose-600">{examFormError}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setExamForm(null)}>Batal</Button>
-              <Button type="submit" disabled={examBusy}>{examBusy ? 'Menyimpan…' : 'Simpan'}</Button>
+              <Button type="submit" disabled={!canWrite || examBusy}>{examBusy ? 'Menyimpan…' : 'Simpan'}</Button>
             </div>
           </form>
         )}

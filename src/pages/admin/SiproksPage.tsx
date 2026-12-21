@@ -15,6 +15,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { enqueueDriveMirror } from '../../lib/googleDrive';
 import { siproksFolderFor } from '../../lib/driveTaxonomy';
@@ -98,6 +99,7 @@ export function SiproksPage() {
     };
   }, []);
 
+  const canWrite = useAdminModuleWrite('siproks');
   const programs = useMemo(() => data?.programs ?? [], [data?.programs]);
   const visible = useMemo(
     () => filterPrograms(programs, filterBidang, filterStatus, filterActivity),
@@ -330,9 +332,11 @@ export function SiproksPage() {
         title="SIPROKS"
         subtitle="Sistem Informasi Program Kerja Sekolah: program, target, anggaran, dan realisasinya."
         action={
-          <Button onClick={() => setProgramForm({ ...emptyProgram })}>
-            <ClipboardList className="h-4 w-4" aria-hidden /> Tambah program
-          </Button>
+          canWrite ? (
+            <Button onClick={() => setProgramForm({ ...emptyProgram })}>
+              <ClipboardList className="h-4 w-4" aria-hidden /> Tambah program
+            </Button>
+          ) : undefined
         }
       />
       <ErrorBanner message={error ?? actionError} />
@@ -439,6 +443,7 @@ export function SiproksPage() {
                             </Button>
                             <Button
                               variant="secondary"
+                              disabled={!canWrite}
                               onClick={() =>
                                 setReportForm({
                                   programId: item.id,
@@ -451,10 +456,10 @@ export function SiproksPage() {
                             >
                               Laporan ({reportsOf(item.id).length})
                             </Button>
-                            <Button variant="secondary" onClick={() => editProgram(item)}>
+                            <Button variant="secondary" disabled={!canWrite} onClick={() => editProgram(item)}>
                               Ubah
                             </Button>
-                            <Button variant="ghost" className="text-rose-700" onClick={() => void deleteProgram(item.id)}>
+                            <Button variant="ghost" className="text-rose-700" disabled={!canWrite} onClick={() => void deleteProgram(item.id)}>
                               Hapus
                             </Button>
                           </div>
@@ -607,7 +612,7 @@ export function SiproksPage() {
               <Button variant="secondary" onClick={() => setProgramForm(null)}>
                 Batal
               </Button>
-              <Button loading={busy} onClick={() => void saveProgram()}>
+              <Button loading={busy} disabled={!canWrite} onClick={() => void saveProgram()}>
                 Simpan program
               </Button>
             </div>
@@ -661,7 +666,7 @@ export function SiproksPage() {
               <Button variant="secondary" onClick={() => setReportForm(null)}>
                 Batal
               </Button>
-              <Button loading={busy} onClick={() => void saveReport()}>
+              <Button loading={busy} disabled={!canWrite} onClick={() => void saveReport()}>
                 Simpan laporan
               </Button>
             </div>
@@ -686,7 +691,8 @@ export function SiproksPage() {
                       <button
                         type="button"
                         onClick={() => void deleteReport(report.id)}
-                        className="shrink-0 font-semibold text-rose-700 hover:underline"
+                        disabled={!canWrite}
+                        className="shrink-0 font-semibold text-rose-700 hover:underline disabled:opacity-40"
                       >
                         Hapus
                       </button>
@@ -738,6 +744,7 @@ export function SiproksPage() {
               <input
                 type="file"
                 accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"
+                disabled={!canWrite}
                 onChange={(event) => setDocFile(event.target.files?.[0] ?? null)}
                 className="w-full text-xs text-slate-600 file:mr-2 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:text-sm file:font-semibold file:text-white"
               />
@@ -746,7 +753,7 @@ export function SiproksPage() {
               <Button variant="secondary" onClick={() => setDocsProgram(null)}>
                 Tutup
               </Button>
-              <Button loading={docBusy} onClick={() => void saveDocument()}>
+              <Button loading={docBusy} disabled={!canWrite} onClick={() => void saveDocument()}>
                 Simpan dokumen
               </Button>
             </div>
@@ -784,7 +791,7 @@ export function SiproksPage() {
                               Buka
                             </button>
                           )}
-                          <button type="button" onClick={() => void deleteDocument(doc)} className="font-semibold text-rose-700 hover:underline">
+                          <button type="button" onClick={() => void deleteDocument(doc)} disabled={!canWrite} className="font-semibold text-rose-700 hover:underline disabled:opacity-40">
                             Hapus
                           </button>
                         </span>

@@ -38,7 +38,7 @@ import {
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { useMeasuredWidth } from '../../lib/useMeasuredWidth';
-import { isSuperAdmin } from '../../lib/access';
+import { canWriteModule, isSuperAdmin } from '../../lib/access';
 import {
   createDocCategory,
   createDocTemplate,
@@ -587,7 +587,6 @@ function blankTemplateForm(defaultPaper: string, categoryId: string): TemplateFo
 export function SiasDocumentsPage() {
   const { profile } = useAuth();
   const canManage = isSuperAdmin(profile ?? {});
-  const canWrite = profile?.role === 'administrator';
   const actorName = profile?.full_name ?? profile?.email ?? 'Pengguna';
   const actorId = profile?.id ?? null;
   const workflowSubject = {
@@ -595,6 +594,8 @@ export function SiasDocumentsPage() {
     staff_category: profile?.staff_category,
     is_super_admin: profile?.is_super_admin
   };
+  // Hak tulis modul SIAS; aksi persetujuan tetap lewat RPC sias_apply_workflow.
+  const canWrite = canWriteModule(workflowSubject, 'sias');
 
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [categories, templates, documents, sequences, auditLogs, settings, students, teachers, staff] =
@@ -1681,7 +1682,7 @@ export function SiasDocumentsPage() {
                       </>
                     )}
                   </div>
-                  {!canWrite && <p className="text-xs text-slate-500">Penyimpanan dan penerbitan dokumen hanya untuk Administrator/TU. Akun Anda dapat melihat pratinjau dan arsip.</p>}
+                  {!canWrite && <p className="text-xs text-slate-500">Penyimpanan dan penerbitan dokumen hanya untuk kategori dengan hak tulis SIAS. Akun Anda dapat melihat pratinjau dan arsip.</p>}
                 </div>
               </Card>
               <Card>

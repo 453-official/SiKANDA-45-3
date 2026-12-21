@@ -14,6 +14,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import {
   createAssessment,
   createSubject,
@@ -61,6 +62,7 @@ interface SubjectForm {
 
 export function AcademicPage() {
   const [tab, setTab] = useState<Tab>('mapel');
+  const canWrite = useAdminModuleWrite('academic');
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [subjects, assignments, classes, years, teachers, students] = await Promise.all([
       getSubjects(),
@@ -390,7 +392,7 @@ export function AcademicPage() {
               <Card>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Mata pelajaran</h2>
-                  <Button onClick={() => { setSubjectFormError(null); setSubjectForm({ id: null, name: '', code: '' }); }}>
+                  <Button disabled={!canWrite} onClick={() => { setSubjectFormError(null); setSubjectForm({ id: null, name: '', code: '' }); }}>
                     <Plus className="h-4 w-4" /> Tambah mapel
                   </Button>
                 </div>
@@ -484,7 +486,7 @@ export function AcademicPage() {
                     </SelectInput>
                   </Field>
                   <div className="flex items-end">
-                    <Button type="submit" disabled={assignBusy || data.subjects.length === 0} className="w-full">
+                    <Button type="submit" disabled={!canWrite || assignBusy || data.subjects.length === 0} className="w-full">
                       {assignBusy ? 'Menyimpan…' : 'Simpan pengampu'}
                     </Button>
                   </div>
@@ -596,7 +598,7 @@ export function AcademicPage() {
               <Card>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Daftar penilaian</h2>
-                  <Button onClick={openAssessmentForm}>
+                  <Button disabled={!canWrite} onClick={openAssessmentForm}>
                     <Plus className="h-4 w-4" /> Tambah penilaian
                   </Button>
                 </div>
@@ -650,7 +652,7 @@ export function AcademicPage() {
                         Maks {activeAssessment.max_score} · bobot {activeAssessment.weight} · isi kosong untuk menghapus nilai.
                       </p>
                     </div>
-                    <Button onClick={saveScores} disabled={savingScores || classStudents.length === 0}>
+                    <Button onClick={saveScores} disabled={!canWrite || savingScores || classStudents.length === 0}>
                       {savingScores ? 'Menyimpan…' : 'Simpan nilai'}
                     </Button>
                   </div>
@@ -751,7 +753,7 @@ export function AcademicPage() {
             {subjectFormError && <p className="text-sm text-rose-600">{subjectFormError}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setSubjectForm(null)}>Batal</Button>
-              <Button type="submit" disabled={subjectBusy}>{subjectBusy ? 'Menyimpan…' : 'Simpan'}</Button>
+              <Button type="submit" disabled={!canWrite || subjectBusy}>{subjectBusy ? 'Menyimpan…' : 'Simpan'}</Button>
             </div>
           </form>
         )}
@@ -809,7 +811,7 @@ export function AcademicPage() {
             {assessmentFormError && <p className="text-sm text-rose-600">{assessmentFormError}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setAssessmentForm(null)}>Batal</Button>
-              <Button type="submit" disabled={assessmentBusy}>{assessmentBusy ? 'Menyimpan…' : 'Simpan'}</Button>
+              <Button type="submit" disabled={!canWrite || assessmentBusy}>{assessmentBusy ? 'Menyimpan…' : 'Simpan'}</Button>
             </div>
           </form>
         )}

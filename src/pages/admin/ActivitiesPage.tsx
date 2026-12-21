@@ -18,6 +18,7 @@ import { ActivityBudgetPanel } from '../../components/ActivityBudgetPanel';
 import { ActivityAdministrationPanel } from '../../components/ActivityAdministrationPanel';
 import { ExamCardSheet } from '../../components/ExamCardSheet';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import {
   addActivityParticipant,
   createActivity,
@@ -79,6 +80,7 @@ interface ActivityForm {
 }
 
 export function ActivitiesPage() {
+  const canWrite = useAdminModuleWrite('kegiatan');
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [activities, years, students, classes, settings, studentGroupData] = await Promise.all([
       getActivities(),
@@ -440,7 +442,7 @@ export function ActivitiesPage() {
             {activity.location && <span>· {activity.location}</span>}
           </p>
         </div>
-        <Button variant="secondary" onClick={() => openForm(activity)}>Ubah kegiatan</Button>
+        <Button variant="secondary" disabled={!canWrite} onClick={() => openForm(activity)}>Ubah kegiatan</Button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {TABS.map((item) => {
@@ -471,7 +473,7 @@ export function ActivitiesPage() {
       <PageHeader
         title="Kegiatan Sekolah"
         subtitle="MPLS, LDKS, Pramuka, Pondok Ramadhan, lomba, class meeting: peserta, kelompok, presensi QR, kartu, dan daftar hadir."
-        action={<Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Buat kegiatan</Button>}
+        action={canWrite ? <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Buat kegiatan</Button> : undefined}
       />
       <ErrorBanner message={error} />
       {loading && <LoadingState />}
@@ -523,7 +525,8 @@ export function ActivitiesPage() {
                             <button
                               type="button"
                               aria-label={`Hapus ${item.name}`}
-                              className="rounded-lg p-2 text-rose-500 hover:bg-rose-50"
+                              disabled={!canWrite}
+                              className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 disabled:opacity-40"
                               onClick={() => removeActivity(item)}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -545,18 +548,18 @@ export function ActivitiesPage() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Peserta ({participants.length})</h2>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={generateParticipants} disabled={participantBusy}>
+                  <Button variant="secondary" onClick={generateParticipants} disabled={!canWrite || participantBusy}>
                     <Users className="h-4 w-4" /> Tambah semua siswa aktif
                   </Button>
                   <Button
                     variant="secondary"
                     onClick={() => void syncParticipantGroups()}
-                    disabled={participantBusy || participants.length === 0}
+                    disabled={!canWrite || participantBusy || participants.length === 0}
                     title="Samakan kelompok peserta dengan data kelompok siswa (tanpa mengetik ulang per siswa)"
                   >
                     <Users className="h-4 w-4" /> Samakan kelompok dari data siswa
                   </Button>
-                  <Button variant="secondary" onClick={() => { setExternalError(null); setExternalForm({ name: '', origin: '', group: '' }); }}>
+                  <Button variant="secondary" disabled={!canWrite} onClick={() => { setExternalError(null); setExternalForm({ name: '', origin: '', group: '' }); }}>
                     <Plus className="h-4 w-4" /> Peserta eksternal
                   </Button>
                 </div>
@@ -623,7 +626,7 @@ export function ActivitiesPage() {
                               aria-label={`Ganti nama ${section.name ? `kelompok ${section.name}` : 'tanpa kelompok'}`}
                               className="max-w-36"
                             />
-                            <Button type="submit" variant="secondary" disabled={participantBusy}>
+                            <Button type="submit" variant="secondary" disabled={!canWrite || participantBusy}>
                               Ganti nama
                             </Button>
                           </form>
@@ -667,7 +670,7 @@ export function ActivitiesPage() {
                                       )}
                                     </td>
                                     <td className="px-3 py-2 text-right">
-                                      <button type="button" aria-label="Hapus peserta" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => removeParticipant(item)}>
+                                      <button type="button" aria-label="Hapus peserta" disabled={!canWrite} className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 disabled:opacity-40" onClick={() => removeParticipant(item)}>
                                         <Trash2 className="h-4 w-4" />
                                       </button>
                                     </td>
@@ -798,7 +801,7 @@ export function ActivitiesPage() {
             {formError && <p className="text-sm text-rose-600">{formError}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setForm(null)}>Batal</Button>
-              <Button type="submit" disabled={formBusy}>{formBusy ? 'Menyimpan…' : 'Simpan'}</Button>
+              <Button type="submit" disabled={!canWrite || formBusy}>{formBusy ? 'Menyimpan…' : 'Simpan'}</Button>
             </div>
           </form>
         )}
@@ -819,7 +822,7 @@ export function ActivitiesPage() {
             {externalError && <p className="text-sm text-rose-600">{externalError}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setExternalForm(null)}>Batal</Button>
-              <Button type="submit" disabled={participantBusy}>{participantBusy ? 'Menyimpan…' : 'Tambah'}</Button>
+              <Button type="submit" disabled={!canWrite || participantBusy}>{participantBusy ? 'Menyimpan…' : 'Tambah'}</Button>
             </div>
           </form>
         )}

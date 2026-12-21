@@ -177,6 +177,11 @@ const WRITE_MODULES_BY_CATEGORY: Record<StaffCategory, AdminModule[]> = {
   admin: ['data', 'sias', 'administrasi', 'siproks', 'academic', 'presensi', 'kegiatan', 'recap', 'studio']
 };
 
+/** Modul yang dapat ditulis kategori (dipakai tes paritas dengan RLS SQL). */
+export function writeModulesFor(category: StaffCategory): AdminModule[] {
+  return WRITE_MODULES_BY_CATEGORY[category];
+}
+
 /**
  * Boleh menulis pada modul tertentu? Ditentukan kategori aktif (atau peran
  * administrator). Pengaturan sistem hanya untuk Super Administrator.

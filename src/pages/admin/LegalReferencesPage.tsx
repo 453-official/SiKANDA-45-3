@@ -29,6 +29,7 @@ import {
   legalReferenceStatusLabel
 } from '../../lib/activityAdmin';
 import { errorMessage } from '../../lib/supabase';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import type { LegalReference, LegalReferenceStatus } from '../../lib/types';
 
@@ -71,6 +72,7 @@ const tagsOf = (value: string): string[] =>
 
 /** Perpustakaan regulasi pendidikan global: kelola, cari, dan verifikasi referensi hukum. */
 export function LegalReferencesPage() {
+  const canWrite = useAdminModuleWrite('sias');
   const [refs, setRefs] = useState<LegalReference[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -180,9 +182,11 @@ export function LegalReferencesPage() {
         title="Perpustakaan Regulasi"
         subtitle="Referensi hukum pendidikan terpusat untuk proposal, SK, dan laporan."
         action={
-          <Button onClick={() => setForm(emptyForm())}>
-            <Plus className="h-4 w-4" aria-hidden /> Tambah referensi
-          </Button>
+          canWrite ? (
+            <Button onClick={() => setForm(emptyForm())}>
+              <Plus className="h-4 w-4" aria-hidden /> Tambah referensi
+            </Button>
+          ) : undefined
         }
       />
 
@@ -249,7 +253,8 @@ export function LegalReferencesPage() {
                         <button
                           type="button"
                           aria-label={`Ubah ${ref.title}`}
-                          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                          disabled={!canWrite}
+                          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40"
                           onClick={() =>
                             setForm({
                               id: ref.id,
@@ -272,7 +277,8 @@ export function LegalReferencesPage() {
                         <button
                           type="button"
                           aria-label={`Hapus ${ref.title}`}
-                          className="rounded-lg p-2 text-rose-500 hover:bg-rose-50"
+                          disabled={!canWrite}
+                          className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 disabled:opacity-40"
                           onClick={() => void remove(ref)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -380,7 +386,7 @@ export function LegalReferencesPage() {
             </Field>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setForm(null)}>Batal</Button>
-              <Button type="submit" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</Button>
+              <Button type="submit" disabled={!canWrite || busy}>{busy ? 'Menyimpan…' : 'Simpan'}</Button>
             </div>
           </form>
         )}
