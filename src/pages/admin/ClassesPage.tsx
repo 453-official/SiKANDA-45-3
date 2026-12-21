@@ -15,7 +15,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import { getAcademicYears, getClasses, getTeachers } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import type { ClassRow } from '../../lib/types';
@@ -39,7 +39,7 @@ export function ClassesPage() {
     ]);
     return { classes, years, teachers };
   }, []);
-  const canWrite = useAdminWriteAccess();
+  const canWrite = useAdminModuleWrite('data');
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);

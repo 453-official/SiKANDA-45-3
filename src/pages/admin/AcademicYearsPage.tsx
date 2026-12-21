@@ -15,7 +15,7 @@ import {
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import { getAcademicYears } from '../../lib/api';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { academicYearDbPayload } from '../../lib/sharedDb';
@@ -35,7 +35,7 @@ const emptyForm: FormState = { id: null, name: '', semester: '1', start_date: ''
 
 export function AcademicYearsPage() {
   const { data, loading, error, reload } = useAsyncData(() => getAcademicYears(), []);
-  const canWrite = useAdminWriteAccess();
+  const canWrite = useAdminModuleWrite('data');
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);

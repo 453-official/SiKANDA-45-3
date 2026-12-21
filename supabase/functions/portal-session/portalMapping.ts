@@ -57,16 +57,17 @@ export function resolveStaffCategory(input: PortalIdentity): string {
 }
 
 /**
- * Peran aplikasi: administrator untuk peran portal administrator/admin
- * pengelola ATAU bila kategori mana pun (termasuk primary) adalah admin.
+ * Peran aplikasi mengikuti KATEGORI AKTIF saja: administrator hanya bila
+ * kategori aktif (primary) adalah Admin Pengelola. Kategori lain yang ada di
+ * daftar tidak menambah hak saat tidak aktif. Bila tidak ada kategori yang
+ * dikenal, peran portal administrator/admin pengelola dipakai sebagai cadangan.
  * is_super_admin tidak pernah diatur di sini.
  */
 export function resolveAppRole(input: PortalIdentity): 'administrator' | 'teacher' {
+  const active = codeToCategory(input.primary) ?? (input.categories ?? []).map(codeToCategory).find(Boolean) ?? null;
+  if (active) return active === 'admin' ? 'administrator' : 'teacher';
   const role = input.portalRole ?? '';
-  if (role === 'administrator' || role === 'admin_pengelola') return 'administrator';
-  const codes = [input.primary, ...(input.categories ?? [])];
-  if (codes.some((code) => codeToCategory(code) === 'admin')) return 'administrator';
-  return 'teacher';
+  return role === 'administrator' || role === 'admin_pengelola' ? 'administrator' : 'teacher';
 }
 
 /** Semua kategori terpetakan selain kategori utama, tanpa duplikat. */

@@ -25,14 +25,14 @@ import {
   type StaffCategory
 } from '../../lib/access';
 import { useAuth } from '../../hooks/useAuth';
-import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import type { Profile } from '../../lib/types';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { emailError, nameError, passwordError } from '../../lib/validation';
 
 export function TeachersPage() {
   const { profile } = useAuth();
-  const canWrite = useAdminWriteAccess();
+  const canWrite = useAdminModuleWrite('data');
   const canManageAccess = profile?.is_super_admin === true;
   const { data, loading, error, reload } = useAsyncData(() => getTeachers(), []);
   const [open, setOpen] = useState(false);

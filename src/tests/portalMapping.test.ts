@@ -26,15 +26,19 @@ describe('pemetaan identitas portal SSO', () => {
     expect(resolveStaffCategory({ portalRole: 'wali_kelas', primary: 'GURU' })).toBe('guru');
   });
 
-  it('peran portal admin_pengelola/administrator menjadi administrator', () => {
+  it('peran portal admin_pengelola/administrator menjadi administrator bila tidak ada kategori aktif', () => {
     expect(resolveAppRole({ portalRole: 'administrator' })).toBe('administrator');
     expect(resolveAppRole({ portalRole: 'admin_pengelola' })).toBe('administrator');
   });
 
-  it('kategori admin di posisi mana pun (bukan hanya pertama) menjadi administrator', () => {
-    expect(resolveAppRole({ portalRole: 'guru', categories: ['GURU', 'ADMIN_PENGELOLA'] })).toBe('administrator');
-    expect(resolveAppRole({ portalRole: 'guru', categories: ['GURU', 'KEPALA_TU', 'ADMIN'] })).toBe('administrator');
-    expect(resolveAppRole({ primary: 'ADMIN_PENGELOLA', categories: ['GURU'] })).toBe('administrator');
+  it('kemampuan mengikuti kategori aktif (primary), bukan kategori lain di daftar', () => {
+    const many = ['GURU', 'OPERATOR', 'ADMIN_PENGELOLA', 'KEPALA_SEKOLAH'];
+    // Aktif sebagai Operator: bukan administrator walau daftar memuat ADMIN.
+    expect(resolveAppRole({ primary: 'OPERATOR', portalRole: 'admin_pengelola', categories: many })).toBe('teacher');
+    // Aktif sebagai Admin: baru berlaku hak Admin.
+    expect(resolveAppRole({ primary: 'ADMIN_PENGELOLA', portalRole: 'guru', categories: many })).toBe('administrator');
+    // Aktif sebagai Guru: terbatas.
+    expect(resolveAppRole({ primary: 'GURU', portalRole: 'admin_pengelola', categories: many })).toBe('teacher');
   });
 
   it('tanpa peran/kategori admin tetap guru biasa', () => {

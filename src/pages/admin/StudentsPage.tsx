@@ -16,7 +16,7 @@ import {
   TextareaInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { useAdminWriteAccess } from '../../hooks/useAdminWriteAccess';
+import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
 import { getClasses, getStudentAchievements, getStudentAttendanceRecords, getStudents } from '../../lib/api';
 import {
   parseDelimited,
@@ -98,7 +98,7 @@ export function StudentsPage() {
     const achievements = await getStudentAchievements().catch(() => [] as StudentAchievementRow[]);
     return { students, classes, achievements };
   }, []);
-  const canWrite = useAdminWriteAccess();
+  const canWrite = useAdminModuleWrite('data');
   const [search, setSearch] = useState('');
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);

@@ -32,7 +32,7 @@ import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { SIKANDA_LOGO_URL } from '../lib/school';
 import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
-import { adminPathsFor, canAccessAdminPath, canWriteAdminData, type AccessSubject } from '../lib/access';
+import { adminModuleForPath, adminPathsFor, canAccessAdminPath, canWriteModule, type AccessSubject } from '../lib/access';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 import { ThemeToggle } from './ThemeToggle';
 import { AboutAppDialog } from './AboutAppCard';
@@ -92,6 +92,10 @@ export function AdminLayout() {
   };
   const visibleNav = nav.filter((item) => canAccessAdminPath(subject, item.to));
   const visibleBottomNav = bottomNav.filter((item) => canAccessAdminPath(subject, item.to));
+  // Penanda baca-saja mengikuti modul halaman yang sedang dibuka (bukan flag global).
+  const currentModule = adminModuleForPath(location.pathname);
+  const readOnlyModule =
+    currentModule !== null && currentModule !== 'dashboard' && !canWriteModule(subject, currentModule);
 
   if (profile && !canAccessAdminPath(subject, location.pathname)) {
     return <Navigate to={adminPathsFor(subject)[0] ?? '/teacher'} replace />;
@@ -231,7 +235,7 @@ export function AdminLayout() {
             <span className="hidden sm:inline">Mode manual · Otomatis</span>
           </button>
         )}
-        {!canWriteAdminData(subject) && (
+        {readOnlyModule && (
           <span
             title="Mode baca-saja: akun ini hanya dapat melihat data induk"
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 ring-1 ring-amber-300"

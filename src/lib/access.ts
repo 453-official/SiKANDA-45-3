@@ -2,9 +2,9 @@
  * Aturan akses berbasis kategori akun guru/tendik.
  *
  * `role` tetap administrator/teacher (untuk RLS), sedangkan `staff_category`
- * menentukan menu yang ditampilkan. Studio Desain selalu boleh untuk staf.
- * Administrator melihat semua. Tugas tambahan (`extra_duties`) menambah akses
- * di atas kategori utama.
+ * (kategori AKTIF) menentukan menu yang ditampilkan. Tugas tambahan
+ * (`extra_duties`) TIDAK menambah menu: beralih peran dilakukan di portal.
+ * Studio Desain selalu boleh untuk staf. Administrator melihat semua.
  */
 export type StaffCategory =
   | 'guru'
@@ -48,6 +48,7 @@ export const STAFF_CATEGORY_LABELS: Record<StaffCategory, string> = Object.fromE
 export interface AccessSubject {
   role?: string | null;
   staff_category?: string | null;
+  /** Catatan tugas tambahan; tidak menambah menu maupun hak tulis. */
   extra_duties?: string[] | null;
   is_super_admin?: boolean | null;
 }
@@ -66,7 +67,19 @@ export const ADMIN_PATHS = {
   settings: '/admin/settings'
 } as const;
 
+export type AdminModule = keyof typeof ADMIN_PATHS;
+
 const { dashboard, data, sias, siproks, academic, studio, presensi, kegiatan, recap, administrasi } = ADMIN_PATHS;
+
+/**
+ * Modul yang dipakai BERSAMA lintas kategori (bukan tugas tambahan).
+ * Administrasi adalah pintu bersama dokumen kegiatan, SIAS, dan SIPROKS,
+ * sehingga dipakai bersama oleh pengelola (admin), operator, kepala TU,
+ * dan tenaga kependidikan.
+ */
+const SHARED_ADMIN_MODULES: Partial<Record<AdminModule, StaffCategory[]>> = {
+  administrasi: ['admin', 'operator', 'kepala_tu', 'tendik']
+};
 
 const ADMIN_PATHS_BY_CATEGORY: Record<StaffCategory, string[]> = {
   guru: [],
@@ -75,12 +88,13 @@ const ADMIN_PATHS_BY_CATEGORY: Record<StaffCategory, string[]> = {
   waka_kesiswaan: [dashboard, administrasi, data, presensi, kegiatan, recap, sias, siproks, studio],
   wakil_kepala: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio],
   kepala_sekolah: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio],
-  kepala_tu: [dashboard, administrasi, data, sias, siproks, studio],
+  // Administrasi untuk kategori berikut masuk lewat SHARED_ADMIN_MODULES.
+  kepala_tu: [dashboard, data, sias, siproks, studio],
   kepala_lab: [dashboard, administrasi, data, sias, studio],
   kepala_perpus: [dashboard, administrasi, data, sias, studio],
-  operator: [dashboard, administrasi, data, studio],
-  tendik: [dashboard, administrasi, sias, studio],
-  admin: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio]
+  operator: [dashboard, data, studio],
+  tendik: [dashboard, sias, studio],
+  admin: [dashboard, data, sias, siproks, academic, presensi, kegiatan, recap, studio]
 };
 
 /** Normalisasi nilai kategori dari database/input menjadi kategori yang dikenal. */
@@ -98,15 +112,33 @@ export function isSuperAdmin(subject: AccessSubject): boolean {
 
 const REGULAR_ADMIN_PATHS = [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio];
 
-/** Semua path admin yang boleh dibuka subjek (kategori utama + tugas tambahan). */
+/**
+ * Semua path admin yang boleh dibuka subjek: hanya dari kategori AKTIF,
+ * ditambah modul bersama yang dideklarasikan di SHARED_ADMIN_MODULES.
+ * Tugas tambahan tidak menambah menu (beralih peran dilakukan di portal).
+ */
 export function adminPathsFor(subject: AccessSubject): string[] {
   if (isSuperAdmin(subject)) return Object.values(ADMIN_PATHS);
   if (subject.role === 'administrator') return REGULAR_ADMIN_PATHS;
-  const paths = new Set<string>();
-  for (const category of [subject.staff_category, ...(subject.extra_duties ?? [])]) {
-    for (const path of ADMIN_PATHS_BY_CATEGORY[toStaffCategory(category)]) paths.add(path);
+  const category = toStaffCategory(subject.staff_category);
+  const paths = new Set<string>(ADMIN_PATHS_BY_CATEGORY[category]);
+  for (const [module, categories] of Object.entries(SHARED_ADMIN_MODULES) as Array<[AdminModule, StaffCategory[]]>) {
+    if (categories.includes(category)) paths.add(ADMIN_PATHS[module]);
   }
   return [...paths];
+}
+
+/** Modul admin terpanjang yang cocok dengan path, mis. /admin/presensi/rekap -> presensi. */
+export function adminModuleForPath(pathname: string): AdminModule | null {
+  let best: AdminModule | null = null;
+  let bestLength = -1;
+  for (const [module, base] of Object.entries(ADMIN_PATHS) as Array<[AdminModule, string]>) {
+    if ((pathname === base || pathname.startsWith(`${base}/`)) && base.length > bestLength) {
+      best = module;
+      bestLength = base.length;
+    }
+  }
+  return best;
 }
 
 export function hasAdminAccess(subject: AccessSubject): boolean {
@@ -114,13 +146,45 @@ export function hasAdminAccess(subject: AccessSubject): boolean {
 }
 
 /**
- * Menulis data induk hanya untuk Administrator operasional (termasuk Super
- * Administrator dan Admin Pengelola). Kategori staf lain hanya membaca;
- * pencatatan presensi, persetujuan SIAS lewat RPC, dan Studio Desain tetap
- * berjalan sesuai kewenangannya masing-masing.
+ * Modul yang boleh DITULIS (simpan/hapus/unggah) per kategori aktif.
+ * Modul yang tidak tercantum hanya bisa dibaca. Pengecualian yang tetap
+ * berjalan: pencatatan presensi sesuai RLS, persetujuan SIAS lewat RPC
+ * sias_apply_workflow, dan Studio Desain untuk staf yang dapat membukanya.
  */
-export function canWriteAdminData(subject: AccessSubject): boolean {
-  return subject.role === 'administrator';
+const WRITE_MODULES_BY_CATEGORY: Record<StaffCategory, AdminModule[]> = {
+  // Presensi miliknya sendiri (dibatasi RLS) + Studio Desain.
+  guru: ['presensi', 'studio'],
+  // Presensi kelas dan rekap.
+  wali_kelas: ['presensi', 'recap', 'studio'],
+  // Modul bidang kurikulum: akademik, ujian/kegiatan, presensi, rekap.
+  waka_kurikulum: ['academic', 'kegiatan', 'presensi', 'recap', 'studio'],
+  // Modul bidang kesiswaan: kegiatan, presensi, rekap, SIAS.
+  waka_kesiswaan: ['kegiatan', 'presensi', 'recap', 'sias', 'studio'],
+  // Seluruh modul operasional kecuali pengaturan sistem.
+  wakil_kepala: ['data', 'sias', 'administrasi', 'siproks', 'academic', 'presensi', 'kegiatan', 'recap', 'studio'],
+  // Hanya persetujuan/peninjauan SIAS lewat RPC; tidak menulis langsung.
+  kepala_sekolah: [],
+  // Tata usaha: data induk, SIAS, administrasi.
+  kepala_tu: ['data', 'sias', 'administrasi', 'studio'],
+  // Inventaris laboratorium/perpustakaan lewat SIAS.
+  kepala_lab: ['sias', 'studio'],
+  kepala_perpus: ['sias', 'studio'],
+  // Operator: data induk dan administrasi.
+  operator: ['data', 'administrasi', 'studio'],
+  // Tenaga kependidikan: SIAS.
+  tendik: ['sias', 'studio'],
+  // Admin Pengelola: seluruh modul operasional (pengaturan tetap super admin).
+  admin: ['data', 'sias', 'administrasi', 'siproks', 'academic', 'presensi', 'kegiatan', 'recap', 'studio']
+};
+
+/**
+ * Boleh menulis pada modul tertentu? Ditentukan kategori aktif (atau peran
+ * administrator). Pengaturan sistem hanya untuk Super Administrator.
+ */
+export function canWriteModule(subject: AccessSubject, module: AdminModule): boolean {
+  if (module === 'settings') return isSuperAdmin(subject);
+  if (isSuperAdmin(subject) || subject.role === 'administrator') return true;
+  return WRITE_MODULES_BY_CATEGORY[toStaffCategory(subject.staff_category)].includes(module);
 }
 
 /**

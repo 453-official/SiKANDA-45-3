@@ -53,7 +53,6 @@ export function AdministrasiPage() {
   const subject: AccessSubject = {
     role: profile?.role,
     staff_category: profile?.staff_category,
-    extra_duties: profile?.extra_duties,
     is_super_admin: profile?.is_super_admin
   };
   const links = LINKS.filter((item) => canAccessAdminPath(subject, item.access));
