@@ -1,6 +1,7 @@
 // Edge Function: menukar identitas Portal SSO menjadi sesi Supabase E-PRESENSI.
 // Kunci service_role hanya di server; token portal diverifikasi ke endpoint userinfo portal.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+import { resolveAppRole, resolveExtraDuties, resolveStaffCategory } from './portalMapping.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,7 +36,7 @@ Deno.serve(async (req: Request) => {
   if (!portalToken) return respond({ error: 'Token portal diperlukan.' }, 400);
 
   // 1) Verifikasi identitas portal (server ke server, token tidak pernah dipercaya mentah).
-  let info: { email?: unknown; name?: unknown; role?: unknown; categories?: unknown } | null = null;
+  let info: { email?: unknown; name?: unknown; role?: unknown; primary?: unknown; categories?: unknown } | null = null;
   try {
     const res = await fetch(`${PORTAL}/api/sso/userinfo`, {
       headers: { Authorization: `Bearer ${portalToken}` }
@@ -46,32 +47,18 @@ Deno.serve(async (req: Request) => {
   }
   const email = typeof info?.email === 'string' ? info.email.trim().toLowerCase() : '';
   const name = typeof info?.name === 'string' ? info.name.trim() : '';
-  const portalRole = typeof info?.role === 'string' ? info.role : '';
-  const portalCategories = Array.isArray(info?.categories)
-    ? (info.categories as unknown[]).map((c) => String(c ?? ''))
-    : [];
-  // Petakan kategori portal ke kategori staf aplikasi (lib/access.ts).
-  const CATEGORY_MAP: Record<string, string> = {
-    GURU: 'guru', KEPALA_LAB_KOMPUTER: 'kepala_lab', KEPALA_PERPUSTAKAAN: 'kepala_perpus',
-    KEPALA_TU: 'kepala_tu', OPERATOR: 'operator', TENAGA_KEPENDIDIKAN: 'tendik',
-    WAKA_KESISWAAN: 'waka_kesiswaan', WAKA_KURIKULUM: 'waka_kurikulum', WAKASEK: 'wakil_kepala',
-    WALI_KELAS: 'wali_kelas', KEPALA_SEKOLAH: 'kepala_sekolah', ADMIN_PENGELOLA: 'admin', ADMIN: 'admin',
+  const identity = {
+    portalRole: typeof info?.role === 'string' ? info.role : '',
+    primary: typeof info?.primary === 'string' ? info.primary : '',
+    categories: Array.isArray(info?.categories) ? (info.categories as unknown[]).map((c) => String(c ?? '')) : []
   };
-  let staffCategory = 'guru';
-  for (const code of portalCategories) {
-    const mapped = CATEGORY_MAP[code];
-    if (mapped) { staffCategory = mapped; break; }
-  }
-  if (staffCategory === 'guru' && ['wali_kelas', 'kepala_sekolah'].includes(portalRole)) {
-    staffCategory = portalRole;
-  }
-  // Admin Pengelola (peran portal atau kategori ADMIN_PENGELOLA/ADMIN) adalah
-  // administrator operasional. is_super_admin tidak pernah diubah di sini,
-  // sehingga Pengaturan sistem tetap hanya untuk Super Administrator.
-  const appRole =
-    portalRole === 'administrator' || portalRole === 'admin_pengelola' || staffCategory === 'admin'
-      ? 'administrator'
-      : 'teacher';
+  // Petakan kategori portal ke kategori staf aplikasi (lib/access.ts).
+  // Kategori utama mengikuti klaim `primary` portal bila ada.
+  const staffCategory = resolveStaffCategory(identity);
+  // Admin Pengelola (peran portal atau kategori ADMIN_PENGELOLA/ADMIN di posisi
+  // mana pun) adalah administrator operasional. is_super_admin tidak pernah
+  // diubah di sini, sehingga Pengaturan sistem tetap hanya untuk Super Administrator.
+  const appRole = resolveAppRole(identity);
   if (!email) return respond({ error: 'Identitas portal tidak valid.' }, 401);
 
   const admin = createClient(supabaseUrl, serviceKey, {
@@ -104,9 +91,7 @@ Deno.serve(async (req: Request) => {
     .select('id, role, staff_category, extra_duties')
     .eq('id', userId)
     .maybeSingle();
-  const extraDuties = portalCategories
-    .map((c) => CATEGORY_MAP[c])
-    .filter((v): v is string => typeof v === 'string' && v !== staffCategory);
+  const extraDuties = resolveExtraDuties(identity, staffCategory);
   if (!existing) {
     const { error: insertError } = await admin.from('profiles').insert({
       id: userId,

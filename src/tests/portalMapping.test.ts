@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  resolveAppRole,
+  resolveExtraDuties,
+  resolveStaffCategory
+} from '../../supabase/functions/portal-session/portalMapping.ts';
+
+describe('pemetaan identitas portal SSO', () => {
+  it('kategori utama mengikuti klaim primary portal', () => {
+    expect(
+      resolveStaffCategory({ portalRole: 'guru', primary: 'WAKA_KURIKULUM', categories: ['GURU', 'KEPALA_TU'] })
+    ).toBe('waka_kurikulum');
+    expect(resolveStaffCategory({ primary: 'KEPALA_SEKOLAH', categories: [] })).toBe('kepala_sekolah');
+  });
+
+  it('tanpa primary yang dikenal jatuh ke urutan kategori seperti sebelumnya', () => {
+    expect(resolveStaffCategory({ categories: ['GURU', 'KEPALA_TU'] })).toBe('guru');
+    expect(resolveStaffCategory({ primary: 'KATEGORI_TAK_DIKENAL', categories: ['KEPALA_TU'] })).toBe('kepala_tu');
+    expect(resolveStaffCategory({ categories: [] })).toBe('guru');
+  });
+
+  it('peran wali kelas/kepala sekolah dipakai bila kategori masih guru', () => {
+    expect(resolveStaffCategory({ portalRole: 'wali_kelas', categories: [] })).toBe('wali_kelas');
+    expect(resolveStaffCategory({ portalRole: 'kepala_sekolah', categories: ['GURU'] })).toBe('kepala_sekolah');
+    // primary yang jelas menang atas peran portal.
+    expect(resolveStaffCategory({ portalRole: 'wali_kelas', primary: 'GURU' })).toBe('guru');
+  });
+
+  it('peran portal admin_pengelola/administrator menjadi administrator', () => {
+    expect(resolveAppRole({ portalRole: 'administrator' })).toBe('administrator');
+    expect(resolveAppRole({ portalRole: 'admin_pengelola' })).toBe('administrator');
+  });
+
+  it('kategori admin di posisi mana pun (bukan hanya pertama) menjadi administrator', () => {
+    expect(resolveAppRole({ portalRole: 'guru', categories: ['GURU', 'ADMIN_PENGELOLA'] })).toBe('administrator');
+    expect(resolveAppRole({ portalRole: 'guru', categories: ['GURU', 'KEPALA_TU', 'ADMIN'] })).toBe('administrator');
+    expect(resolveAppRole({ primary: 'ADMIN_PENGELOLA', categories: ['GURU'] })).toBe('administrator');
+  });
+
+  it('tanpa peran/kategori admin tetap guru biasa', () => {
+    expect(resolveAppRole({ portalRole: 'guru', categories: ['GURU'] })).toBe('teacher');
+    expect(resolveAppRole({})).toBe('teacher');
+  });
+
+  it('11 kategori non-admin tetap role teacher, bukan administrator', () => {
+    const nonAdminCategories = [
+      'GURU',
+      'WALI_KELAS',
+      'WAKA_KURIKULUM',
+      'WAKA_KESISWAAN',
+      'WAKASEK',
+      'KEPALA_SEKOLAH',
+      'KEPALA_LAB_KOMPUTER',
+      'KEPALA_PERPUSTAKAAN',
+      'KEPALA_TU',
+      'OPERATOR',
+      'TENAGA_KEPENDIDIKAN'
+    ];
+    expect(nonAdminCategories).toHaveLength(11);
+    expect(
+      resolveAppRole({ portalRole: 'guru', primary: 'KEPALA_SEKOLAH', categories: nonAdminCategories })
+    ).toBe('teacher');
+    expect(resolveAppRole({ portalRole: 'wali_kelas', categories: nonAdminCategories })).toBe('teacher');
+  });
+
+  it('tugas tambahan = kategori terpetakan selain kategori utama, tanpa duplikat', () => {
+    expect(
+      resolveExtraDuties(
+        { categories: ['GURU', 'WAKA_KURIKULUM', 'GURU', 'ADMIN_PENGELOLA', 'TAK_DIKENAL'] },
+        'waka_kurikulum'
+      )
+    ).toEqual(['guru', 'admin']);
+    expect(resolveExtraDuties({ categories: ['GURU'] }, 'guru')).toEqual([]);
+  });
+});
