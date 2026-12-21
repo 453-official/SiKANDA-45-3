@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isStudentPortalIdentity,
   resolveAppRole,
   resolveExtraDuties,
   resolveStaffCategory
@@ -65,6 +66,17 @@ describe('pemetaan identitas portal SSO', () => {
       resolveAppRole({ portalRole: 'guru', primary: 'KEPALA_SEKOLAH', categories: nonAdminCategories })
     ).toBe('teacher');
     expect(resolveAppRole({ portalRole: 'wali_kelas', categories: nonAdminCategories })).toBe('teacher');
+  });
+
+  it('siswa/alumni dikenali dan ditolak sebagai pengguna SiKANDA', () => {
+    expect(isStudentPortalIdentity({ portalRole: 'siswa' })).toBe(true);
+    expect(isStudentPortalIdentity({ portalRole: 'alumni' })).toBe(true);
+    expect(isStudentPortalIdentity({ primary: 'SISWA', categories: ['SISWA'] })).toBe(true);
+    expect(isStudentPortalIdentity({ portalRole: 'siswa', primary: 'ALUMNI' })).toBe(true);
+    // Staf yang kebetulan tercatat alumni tetap diizinkan.
+    expect(isStudentPortalIdentity({ portalRole: 'guru', primary: 'GURU', categories: ['GURU', 'ALUMNI'] })).toBe(false);
+    expect(isStudentPortalIdentity({ portalRole: 'administrator', categories: ['ADMIN_PENGELOLA'] })).toBe(false);
+    expect(isStudentPortalIdentity({})).toBe(false);
   });
 
   it('tugas tambahan = kategori terpetakan selain kategori utama, tanpa duplikat', () => {

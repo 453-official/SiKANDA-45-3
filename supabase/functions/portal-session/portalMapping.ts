@@ -70,6 +70,22 @@ export function resolveAppRole(input: PortalIdentity): 'administrator' | 'teache
   return role === 'administrator' || role === 'admin_pengelola' ? 'administrator' : 'teacher';
 }
 
+const STUDENT_ROLES = new Set(['siswa', 'student', 'alumni', 'peserta_didik']);
+const STUDENT_CATEGORIES = new Set(['SISWA', 'ALUMNI', 'PESERTA_DIDIK']);
+
+/**
+ * Identitas siswa/alumni bukan pengguna SiKANDA (portal siswa ada di website
+ * sekolah). Ditolak sebelum akun/profil apa pun dibuat. Bila identitas juga
+ * punya kategori staf yang sah (mis. guru yang tercatat alumni), tetap diizinkan.
+ */
+export function isStudentPortalIdentity(input: PortalIdentity): boolean {
+  if (STUDENT_ROLES.has((input.portalRole ?? '').toLowerCase())) return true;
+  const codes = [input.primary, ...(input.categories ?? [])].filter((code): code is string => Boolean(code));
+  const hasStaffCategory = codes.some((code) => Boolean(PORTAL_CATEGORY_MAP[code]));
+  const hasStudentCategory = codes.some((code) => STUDENT_CATEGORIES.has(code));
+  return hasStudentCategory && !hasStaffCategory;
+}
+
 /** Semua kategori terpetakan selain kategori utama, tanpa duplikat. */
 export function resolveExtraDuties(input: PortalIdentity, staffCategory: string): string[] {
   const duties = (input.categories ?? [])

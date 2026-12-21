@@ -1,7 +1,7 @@
 // Edge Function: menukar identitas Portal SSO menjadi sesi Supabase E-PRESENSI.
 // Kunci service_role hanya di server; token portal diverifikasi ke endpoint userinfo portal.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import { resolveAppRole, resolveExtraDuties, resolveStaffCategory } from './portalMapping.ts';
+import { isStudentPortalIdentity, resolveAppRole, resolveExtraDuties, resolveStaffCategory } from './portalMapping.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -52,6 +52,13 @@ Deno.serve(async (req: Request) => {
     primary: typeof info?.primary === 'string' ? info.primary : '',
     categories: Array.isArray(info?.categories) ? (info.categories as unknown[]).map((c) => String(c ?? '')) : []
   };
+  // Siswa/alumni tidak dapat masuk SiKANDA: tolak sebelum akun dibuat.
+  if (isStudentPortalIdentity(identity)) {
+    return respond(
+      { error: 'Akun siswa/alumni tidak dapat masuk ke SiKANDA. Silakan gunakan portal sekolah di website resmi.' },
+      403
+    );
+  }
   // Petakan kategori portal ke kategori staf aplikasi (lib/access.ts).
   // Kategori utama mengikuti klaim `primary` portal bila ada.
   const staffCategory = resolveStaffCategory(identity);
