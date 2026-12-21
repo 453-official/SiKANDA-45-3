@@ -212,8 +212,38 @@ export interface LegalReference {
   verified_on: string | null;
   tags: string[];
   note: string;
+  publish_status: 'draft' | 'published';
+  owner_category: string;
   created_at: string;
   updated_at: string;
+}
+
+/** Agenda kalender pendidikan (draf atau terbit). */
+export interface EducationCalendarRow {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string | null;
+  description: string;
+  source: string;
+  source_url: string;
+  external_key: string;
+  publish_status: 'draft' | 'published';
+  academic_year_id: string | null;
+  owner_category: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Sumber online terkonfigurasi administrator untuk pembaruan berkala. */
+export interface OnlineSource {
+  id: string;
+  module: 'kalender' | 'kebijakan';
+  label: string;
+  url: string;
+  format: 'auto' | 'ics' | 'json' | 'csv' | 'rss';
+  is_active: boolean;
 }
 
 /** Satu baris RAB kegiatan: rencana (volume x harga) dan realisasi. */

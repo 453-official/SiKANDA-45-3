@@ -46,6 +46,7 @@ interface LegalFormState {
   verifiedOn: string;
   tags: string;
   note: string;
+  publishStatus: 'draft' | 'published';
 }
 
 const emptyForm = (): LegalFormState => ({
@@ -60,7 +61,8 @@ const emptyForm = (): LegalFormState => ({
   sourceUrl: '',
   verifiedOn: '',
   tags: '',
-  note: ''
+  note: '',
+  publishStatus: 'draft'
 });
 
 const tagsOf = (value: string): string[] =>
@@ -139,7 +141,8 @@ export function LegalReferencesPage() {
           source_url: form.sourceUrl.trim(),
           verified_on: form.verifiedOn || null,
           tags: tagsOf(form.tags),
-          note: form.note.trim()
+          note: form.note.trim(),
+          publish_status: form.publishStatus
         });
       } else {
         await createLegalReference({
@@ -153,7 +156,8 @@ export function LegalReferencesPage() {
           sourceUrl: form.sourceUrl.trim(),
           verifiedOn: form.verifiedOn || null,
           tags: tagsOf(form.tags),
-          note: form.note.trim()
+          note: form.note.trim(),
+          publishStatus: form.publishStatus
         });
       }
       setForm(null);
@@ -249,6 +253,9 @@ export function LegalReferencesPage() {
                         {ref.institution && <p className="text-xs text-slate-500">{ref.institution}</p>}
                       </div>
                       <div className="flex items-center gap-1.5">
+                        <Badge tone={ref.publish_status === 'published' ? 'success' : 'warning'}>
+                          {ref.publish_status === 'published' ? 'Terbit' : 'Draf'}
+                        </Badge>
                         <Badge tone={tone}>{legalReferenceStatusLabel(ref.status)}</Badge>
                         <button
                           type="button"
@@ -268,7 +275,8 @@ export function LegalReferencesPage() {
                               sourceUrl: ref.source_url,
                               verifiedOn: ref.verified_on ?? '',
                               tags: ref.tags.join(', '),
-                              note: ref.note
+                              note: ref.note,
+                              publishStatus: ref.publish_status ?? 'published'
                             })
                           }
                         >
@@ -378,6 +386,15 @@ export function LegalReferencesPage() {
                 />
               </Field>
             </div>
+            <Field label="Status terbit" hint="Draf hanya tampil sebagai arsip sampai diterbitkan.">
+              <SelectInput
+                value={form.publishStatus}
+                onChange={(event) => setForm({ ...form, publishStatus: event.target.value as 'draft' | 'published' })}
+              >
+                <option value="draft">Draf</option>
+                <option value="published">Terbit</option>
+              </SelectInput>
+            </Field>
             <Field label="Tag rekomendasi" hint="Pisahkan koma. Contoh: ldks, osis, kesiswaan, anggaran.">
               <TextInput value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} />
             </Field>

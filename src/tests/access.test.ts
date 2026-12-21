@@ -149,6 +149,7 @@ describe('penanda baca-saja per modul', () => {
     expect(adminModuleForPath('/admin/studio/kartu')).toBe('studio');
     expect(adminModuleForPath('/admin/settings')).toBe('settings');
     expect(adminModuleForPath('/admin/sias/dokumen')).toBe('sias');
+    expect(adminModuleForPath('/admin/kalender')).toBe('kalender');
     expect(adminModuleForPath('/halaman-lain')).toBe(null);
   });
 });

@@ -37,6 +37,7 @@ const LegalReferencesPage = lazyPage(() => import('./pages/admin/LegalReferences
 const AcademicPage = lazyPage(() => import('./pages/admin/AcademicPage'), 'AcademicPage');
 const SiasPage = lazyPage(() => import('./pages/admin/SiasPage'), 'SiasPage');
 const SiproksPage = lazyPage(() => import('./pages/admin/SiproksPage'), 'SiproksPage');
+const EducationCalendarPage = lazyPage(() => import('./pages/admin/EducationCalendarPage'), 'EducationCalendarPage');
 const SiasDocumentsPage = lazyPage(() => import('./pages/admin/SiasDocumentsPage'), 'SiasDocumentsPage');
 const ClassesPage = lazyPage(() => import('./pages/admin/ClassesPage'), 'ClassesPage');
 const DashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'), 'DashboardPage');
@@ -106,6 +107,7 @@ export default function App() {
                 <Route path="administrasi" element={<AdministrasiPage />} />
                 <Route path="sias/regulasi" element={<LegalReferencesPage />} />
                 <Route path="siproks" element={<SiproksPage />} />
+                <Route path="kalender" element={<EducationCalendarPage />} />
                 <Route path="academic" element={<AcademicPage />} />
                 <Route path="studio" element={<StudioLayout />}>
                   <Route index element={<Navigate to="kartu" replace />} />

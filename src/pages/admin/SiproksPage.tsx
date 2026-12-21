@@ -16,10 +16,13 @@ import {
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAdminModuleWrite } from '../../hooks/useAdminModuleWrite';
+import { useAuth } from '../../hooks/useAuth';
+import { STAFF_CATEGORIES, STAFF_CATEGORY_LABELS, toStaffCategory } from '../../lib/access';
 import { errorMessage, requireSupabase } from '../../lib/supabase';
 import { enqueueDriveMirror } from '../../lib/googleDrive';
 import { siproksFolderFor } from '../../lib/driveTaxonomy';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
+import type { AcademicYear } from '../../lib/types';
 import {
   ACTIVITY_TYPE_LABELS,
   DOCUMENT_KIND_LABELS,
@@ -55,6 +58,10 @@ interface ProgramForm {
   status: ProgramStatus;
   progress: string;
   note: string;
+  ownerCategory: string;
+  publishStatus: 'draft' | 'submitted' | 'published';
+  academicYearId: string;
+  semester: string;
 }
 
 interface ReportForm {
@@ -81,13 +88,15 @@ export function SiproksPage() {
   const [docNote, setDocNote] = useState('');
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docBusy, setDocBusy] = useState(false);
+  const [filterOwn, setFilterOwn] = useState(false);
 
   const { data, loading, error, reload } = useAsyncData(async () => {
     const client = requireSupabase();
-    const [programs, reports, documents] = await Promise.all([
+    const [programs, reports, documents, years] = await Promise.all([
       client.from('siproks_programs').select('*').order('created_at', { ascending: false }),
       client.from('siproks_reports').select('*').order('report_date', { ascending: false }),
-      client.from('siproks_documents').select('*').order('created_at', { ascending: false })
+      client.from('siproks_documents').select('*').order('created_at', { ascending: false }),
+      client.from('academic_years').select('*').order('start_date', { ascending: false })
     ]);
     if (programs.error) throw new Error(programs.error.message);
     if (reports.error) throw new Error(reports.error.message);
@@ -95,15 +104,23 @@ export function SiproksPage() {
     return {
       programs: (programs.data ?? []) as SiproksProgram[],
       reports: (reports.data ?? []) as SiproksReport[],
-      documents: (documents.data ?? []) as SiproksDocument[]
+      documents: (documents.data ?? []) as SiproksDocument[],
+      years: (years.data ?? []) as AcademicYear[]
     };
   }, []);
 
   const canWrite = useAdminModuleWrite('siproks');
+  const { profile } = useAuth();
+  const myCategory = toStaffCategory(profile?.staff_category);
+  const isOwner = (item: SiproksProgram) => (item.owner_category ?? 'admin') === myCategory;
+  const canEditProgram = (item: SiproksProgram) => canWrite || (isOwner(item) && item.publish_status === 'draft');
   const programs = useMemo(() => data?.programs ?? [], [data?.programs]);
   const visible = useMemo(
-    () => filterPrograms(programs, filterBidang, filterStatus, filterActivity),
-    [programs, filterBidang, filterStatus, filterActivity]
+    () =>
+      filterPrograms(programs, filterBidang, filterStatus, filterActivity).filter(
+        (item) => !filterOwn || (item.owner_category ?? 'admin') === myCategory
+      ),
+    [programs, filterBidang, filterStatus, filterActivity, filterOwn, myCategory]
   );
   const summary = budgetSummary(programs);
   const running = programs.filter((item) => item.status === 'berjalan' || item.status === 'tertunda');
@@ -123,7 +140,11 @@ export function SiproksPage() {
     budget_realized: '0',
     status: 'rencana',
     progress: '0',
-    note: ''
+    note: '',
+    ownerCategory: 'admin',
+    publishStatus: 'draft',
+    academicYearId: '',
+    semester: ''
   };
 
   const editProgram = (item: SiproksProgram) =>
@@ -142,7 +163,11 @@ export function SiproksPage() {
       budget_realized: String(item.budget_realized),
       status: item.status,
       progress: String(item.progress),
-      note: item.note
+      note: item.note,
+      ownerCategory: item.owner_category ?? 'admin',
+      publishStatus: item.publish_status ?? 'published',
+      academicYearId: item.academic_year_id ?? '',
+      semester: item.semester ?? ''
     });
 
   const saveProgram = async () => {
@@ -169,7 +194,11 @@ export function SiproksPage() {
         budget_realized: Math.max(0, Number(programForm.budget_realized) || 0),
         status: programForm.status,
         progress: Math.max(0, Math.min(100, Math.round(Number(programForm.progress) || 0))),
-        note: programForm.note.trim()
+        note: programForm.note.trim(),
+        owner_category: programForm.ownerCategory,
+        publish_status: programForm.publishStatus,
+        academic_year_id: programForm.academicYearId || null,
+        semester: programForm.semester.trim()
       };
       const result = programForm.id
         ? await client.from('siproks_programs').update(payload).eq('id', programForm.id)
@@ -182,6 +211,16 @@ export function SiproksPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const setProgramPublish = async (id: string, status: 'draft' | 'submitted' | 'published') => {
+    setActionError(null);
+    const { error: updateError } = await requireSupabase()
+      .from('siproks_programs')
+      .update({ publish_status: status })
+      .eq('id', id);
+    if (updateError) setActionError(updateError.message);
+    else reload();
   };
 
   const deleteProgram = async (id: string) => {
@@ -332,11 +371,9 @@ export function SiproksPage() {
         title="SIPROKS"
         subtitle="Sistem Informasi Program Kerja Sekolah: program, target, anggaran, dan realisasinya."
         action={
-          canWrite ? (
-            <Button onClick={() => setProgramForm({ ...emptyProgram })}>
-              <ClipboardList className="h-4 w-4" aria-hidden /> Tambah program
-            </Button>
-          ) : undefined
+          <Button onClick={() => setProgramForm({ ...emptyProgram, ownerCategory: myCategory })}>
+            <ClipboardList className="h-4 w-4" aria-hidden /> Tambah program
+          </Button>
         }
       />
       <ErrorBanner message={error ?? actionError} />
@@ -393,6 +430,10 @@ export function SiproksPage() {
                 ))}
               </SelectInput>
             </div>
+            <label className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+              <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={filterOwn} onChange={(event) => setFilterOwn(event.target.checked)} />
+              Hanya program saya
+            </label>
             {visible.length === 0 ? (
               <EmptyState title="Belum ada program" description="Tambahkan program kerja pertama dengan tombol di atas." />
             ) : (
@@ -425,6 +466,10 @@ export function SiproksPage() {
                         <td className="py-2 text-slate-500">{PROGRAM_BIDANG_LABELS[item.bidang]}</td>
                         <td className="py-2">
                           <Badge tone={statusTone(item.status)}>{PROGRAM_STATUS_LABELS[item.status]}</Badge>
+                          <Badge tone={item.publish_status === 'published' ? 'success' : item.publish_status === 'submitted' ? 'info' : 'warning'}>
+                            {item.publish_status === 'published' ? 'Terbit' : item.publish_status === 'submitted' ? 'Diajukan' : 'Draf'}
+                          </Badge>
+                          <span className="block text-[11px] text-slate-500">{STAFF_CATEGORY_LABELS[toStaffCategory(item.owner_category)]}</span>
                         </td>
                         <td className="py-2">
                           <div className="flex items-center gap-2">
@@ -441,6 +486,21 @@ export function SiproksPage() {
                             <Button variant="secondary" onClick={() => openDocs(item)}>
                               Dokumen ({documentsOf(item.id).length})
                             </Button>
+                            {canWrite && item.publish_status === 'submitted' && (
+                              <Button variant="secondary" onClick={() => void setProgramPublish(item.id, 'published')}>
+                                Terbitkan
+                              </Button>
+                            )}
+                            {canWrite && item.publish_status === 'published' && (
+                              <Button variant="secondary" onClick={() => void setProgramPublish(item.id, 'draft')}>
+                                Drafkan
+                              </Button>
+                            )}
+                            {!canWrite && isOwner(item) && item.publish_status === 'draft' && (
+                              <Button variant="secondary" onClick={() => void setProgramPublish(item.id, 'submitted')}>
+                                Ajukan
+                              </Button>
+                            )}
                             <Button
                               variant="secondary"
                               disabled={!canWrite}
@@ -456,10 +516,10 @@ export function SiproksPage() {
                             >
                               Laporan ({reportsOf(item.id).length})
                             </Button>
-                            <Button variant="secondary" disabled={!canWrite} onClick={() => editProgram(item)}>
+                            <Button variant="secondary" disabled={!canEditProgram(item)} onClick={() => editProgram(item)}>
                               Ubah
                             </Button>
-                            <Button variant="ghost" className="text-rose-700" disabled={!canWrite} onClick={() => void deleteProgram(item.id)}>
+                            <Button variant="ghost" className="text-rose-700" disabled={!canEditProgram(item)} onClick={() => void deleteProgram(item.id)}>
                               Hapus
                             </Button>
                           </div>
@@ -507,6 +567,53 @@ export function SiproksPage() {
             <Field label="Nama program">
               <TextInput value={programForm.name} onChange={(event) => setProgramForm({ ...programForm, name: event.target.value })} />
             </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Pemilik program (kategori)">
+                <SelectInput
+                  value={programForm.ownerCategory}
+                  disabled={!canWrite}
+                  onChange={(event) => setProgramForm({ ...programForm, ownerCategory: event.target.value })}
+                >
+                  {STAFF_CATEGORIES.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.label}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Status terbit">
+                <SelectInput
+                  value={programForm.publishStatus}
+                  onChange={(event) =>
+                    setProgramForm({ ...programForm, publishStatus: event.target.value as ProgramForm['publishStatus'] })
+                  }
+                >
+                  <option value="draft">Draf</option>
+                  <option value="submitted">Diajukan</option>
+                  <option value="published" disabled={!canWrite}>Terbit</option>
+                </SelectInput>
+              </Field>
+              <Field label="Tahun ajaran">
+                <SelectInput
+                  value={programForm.academicYearId}
+                  onChange={(event) => setProgramForm({ ...programForm, academicYearId: event.target.value })}
+                >
+                  <option value="">– Tidak ditentukan –</option>
+                  {(data?.years ?? []).map((year) => (
+                    <option key={year.id} value={year.id}>
+                      {year.name} {year.is_active ? '(aktif)' : ''}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Semester">
+                <TextInput
+                  value={programForm.semester}
+                  placeholder="Ganjil / Genap"
+                  onChange={(event) => setProgramForm({ ...programForm, semester: event.target.value })}
+                />
+              </Field>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Bidang">
                 <SelectInput

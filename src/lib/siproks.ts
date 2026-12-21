@@ -93,6 +93,12 @@ export interface SiproksProgram {
   status: ProgramStatus;
   progress: number;
   note: string;
+  /** Kategori staf pemilik program (staff_category). */
+  owner_category: string;
+  /** Alur terbit: draf -> diajukan -> terbit. */
+  publish_status: 'draft' | 'submitted' | 'published';
+  academic_year_id: string | null;
+  semester: string;
   created_at: string;
 }
 

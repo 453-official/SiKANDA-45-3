@@ -928,6 +928,7 @@ export async function createLegalReference(input: {
   verifiedOn: string | null;
   tags: string[];
   note: string;
+  publishStatus?: 'draft' | 'published';
 }): Promise<LegalReference> {
   return unwrap<LegalReference>(
     requireSupabase()
@@ -943,7 +944,8 @@ export async function createLegalReference(input: {
         source_url: input.sourceUrl,
         verified_on: input.verifiedOn,
         tags: input.tags,
-        note: input.note
+        note: input.note,
+        publish_status: input.publishStatus ?? 'draft'
       })
       .select()
       .single()
@@ -955,7 +957,18 @@ export async function updateLegalReference(
   patch: Partial<
     Pick<
       LegalReference,
-      'kind' | 'number' | 'year' | 'title' | 'about' | 'institution' | 'status' | 'source_url' | 'verified_on' | 'tags' | 'note'
+      | 'kind'
+      | 'number'
+      | 'year'
+      | 'title'
+      | 'about'
+      | 'institution'
+      | 'status'
+      | 'source_url'
+      | 'verified_on'
+      | 'tags'
+      | 'note'
+      | 'publish_status'
     >
   >
 ): Promise<void> {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
+  CalendarDays,
   Bell,
   BookOpen,
   ChevronDown,
@@ -45,6 +46,7 @@ const nav = [
   { to: '/admin/sias', label: 'SIAS', icon: School },
   { to: '/admin/administrasi', label: 'Administrasi', icon: ClipboardList },
   { to: '/admin/siproks', label: 'SIPROKS', icon: ClipboardList },
+  { to: '/admin/kalender', label: 'Kalender Pendidikan', icon: CalendarDays },
   { to: '/admin/academic', label: 'Akademik', icon: BookOpen },
   { to: '/admin/studio', label: 'Studio Desain', icon: Palette },
   { to: '/admin/presensi', label: 'Presensi', icon: Clock3 },
