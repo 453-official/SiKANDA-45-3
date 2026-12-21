@@ -22,6 +22,9 @@ export const PORTAL_SSO = {
   // Sumber kebenaran: baris connected_apps di portal. Bisa ditimpa env bila portal mendaftar ulang.
   // Client ID terdaftar di portal (connected_apps SiKANDA 45-3); env dapat menimpanya.
   clientId: import.meta.env.VITE_PORTAL_SSO_CLIENT_ID || '42d8807c-818e-4485-abc0-4c1c54aac3d2',
+  // SSO bisa dimatikan lewat env (mis. portal sedang bermasalah); aplikasi lalu
+  // memakai formulir kata sandi lokal.
+  enabled: import.meta.env.VITE_PORTAL_SSO_DISABLED !== '1'
 };
 
 const KEY = 'epresensi.portal_sso';
@@ -74,13 +77,25 @@ export interface PortalProfile {
   name?: string | null;
 }
 
-export async function selesaikanSsoCallback(): Promise<PortalProfile | null> {
+// Callback hanya diproses sekali: React StrictMode menjalankan efek dua kali,
+// dan kode OAuth hanya bisa ditukar satu kali. Pemanggil kedua menerima hasil
+// yang sama tanpa menukar ulang kode.
+let callbackInFlight: { key: string; promise: Promise<PortalProfile | null> } | null = null;
+
+export function selesaikanSsoCallback(): Promise<PortalProfile | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
   const state = params.get('state');
-  if (!code || !state) return null;
+  if (!code || !state) return Promise.resolve(null);
+  const key = `${code}:${state}`;
+  if (callbackInFlight?.key === key) return callbackInFlight.promise;
+  const promise = finishSsoCallback(code, state);
+  callbackInFlight = { key, promise };
+  return promise;
+}
+
+async function finishSsoCallback(code: string, state: string): Promise<PortalProfile | null> {
   const raw = sessionStorage.getItem(KEY);
-  sessionStorage.removeItem(KEY);
   if (!raw) throw new Error('Sesi SSO portal tidak ditemukan. Silakan coba masuk lagi.');
   const saved = JSON.parse(raw) as { verifier?: string; state?: string };
   if (!saved.verifier || saved.state !== state) throw new Error('Validasi SSO portal gagal (state tidak cocok). Coba lagi.');
@@ -108,6 +123,9 @@ export async function selesaikanSsoCallback(): Promise<PortalProfile | null> {
   if (!uiRes.ok || !profile.sub) {
     throw new Error((profile as { error?: string }).error || 'Gagal mengambil profil portal.');
   }
+  // Verifier baru dihapus setelah callback benar-benar berhasil, agar
+  // percobaan ulang (mis. StrictMode) tidak kehilangan sesi.
+  sessionStorage.removeItem(KEY);
   // Bersihkan query dari URL agar rapi.
   const clean = new URL(window.location.href);
   ['code', 'state', 'scope', 'iss'].forEach((k) => clean.searchParams.delete(k));
@@ -125,8 +143,15 @@ export function isSsoCallback(): boolean {
  * (fungsi server `portal-session`). Mengembalikan true bila sesi berhasil dibuat,
  * sehingga pengguna masuk tanpa mengetik kata sandi lagi.
  */
-export async function tukarSesiPortal(): Promise<boolean> {
-  if (!portalAccessToken) return false;
+let sessionExchange: Promise<boolean> | null = null;
+
+export function tukarSesiPortal(): Promise<boolean> {
+  if (!portalAccessToken) return Promise.resolve(false);
+  if (!sessionExchange) sessionExchange = exchangePortalSession();
+  return sessionExchange;
+}
+
+async function exchangePortalSession(): Promise<boolean> {
   try {
     const { supabaseConfig } = await import('./env');
     const { requireSupabase } = await import('./supabase');

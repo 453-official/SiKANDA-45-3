@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
   ClipboardCheck,
   Eye,
   EyeOff,
+  LoaderCircle,
   Lock,
   LogIn,
   Mail,
@@ -15,10 +16,11 @@ import { Button, ErrorBanner, Field, TextInput } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useSchoolSettings } from '../hooks/useSchoolSettings';
+import { useOnline } from '../hooks/useOnline';
 import { SIKANDA_LOGO_URL } from '../lib/school';
 import { emailError } from '../lib/validation';
 import { homeFor } from '../lib/access';
-import { isSsoCallback, mulaiSsoPortal, selesaikanSsoCallback, tukarSesiPortal } from '../lib/portalSso';
+import { isSsoCallback, mulaiSsoPortal, PORTAL_SSO, selesaikanSsoCallback, tukarSesiPortal } from '../lib/portalSso';
 
 const features = [
   {
@@ -38,10 +40,29 @@ const features = [
   }
 ];
 
+/** Penanda sekali per tab agar auto-SSO tidak berputar setelah keluar/membatalkan. */
+const AUTO_SSO_KEY = 'sikanda.sso.auto-started';
+
+function readAutoSso(): string | null {
+  try {
+    return sessionStorage.getItem(AUTO_SSO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function markAutoSso(): void {
+  try {
+    sessionStorage.setItem(AUTO_SSO_KEY, '1');
+  } catch {
+    // Mode privat: biarkan tanpa penanda.
+  }
+}
 
 export function LoginPage() {
   const { profile, loading, signIn } = useAuth();
   const { schoolName } = useSchoolSettings();
+  const online = useOnline();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,53 +71,72 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
   const [ssoBusy, setSsoBusy] = useState(false);
+  const [ssoError, setSsoError] = useState<string | null>(null);
   const [ssoInfo, setSsoInfo] = useState<string | null>(null);
+  const startedRef = useRef(false);
+
+  // Satu layar login: SSO portal dipakai saat online; formulir lokal hanya
+  // sebagai cadangan saat offline atau SSO dimatikan.
+  const ssoMode = online && PORTAL_SSO.enabled;
+
+  const startSso = useCallback(async (info?: string) => {
+    setSsoBusy(true);
+    setSsoError(null);
+    setSsoInfo(info ?? 'Menghubungkan ke Portal SMP 45 3…');
+    try {
+      await mulaiSsoPortal();
+    } catch (caught) {
+      setSsoError(caught instanceof Error ? caught.message : 'Gagal membuka Portal SSO.');
+      setSsoBusy(false);
+    }
+  }, []);
+
+  const runCallback = useCallback(async () => {
+    setSsoBusy(true);
+    setSsoError(null);
+    setSsoInfo('Memverifikasi identitas dari Portal…');
+    try {
+      const portal = await selesaikanSsoCallback();
+      if (!portal) {
+        setSsoError('Data SSO tidak ditemukan pada alamat ini. Silakan coba lagi.');
+        setSsoBusy(false);
+        return;
+      }
+      setSsoInfo('Identitas terverifikasi. Membuka sesi aplikasi…');
+      const opened = await tukarSesiPortal();
+      if (!opened) {
+        setSsoError('Gagal membuka sesi aplikasi dari Portal. Periksa koneksi lalu coba lagi.');
+        setSsoBusy(false);
+        return;
+      }
+      setSsoInfo('Sesi aplikasi terbuka. Mengalihkan ke beranda…');
+    } catch (caught) {
+      setSsoError(caught instanceof Error ? caught.message : 'Gagal memproses SSO portal.');
+      setSsoBusy(false);
+    }
+  }, []);
 
   useEffect(() => {
-    // Pintu sekali klik dari dashboard portal: mulai PKCE sendiri; authorize
-    // portal langsung menerbitkan kode karena sesi portal masih aktif.
-    if (new URLSearchParams(window.location.search).get('sso') === 'quick') {
+    if (loading || profile || !ssoMode || startedRef.current) return;
+    if (isSsoCallback()) {
+      startedRef.current = true;
+      void runCallback();
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sso') === 'quick') {
       const clean = new URL(window.location.href);
       clean.searchParams.delete('sso');
       window.history.replaceState({}, '', clean.toString());
-      setSsoBusy(true);
-      setSsoInfo('Membuka sesi aplikasi dari Portal…');
-      void mulaiSsoPortal().catch((e) => {
-        setError(e instanceof Error ? e.message : 'Gagal membuka Portal SSO.');
-        setSsoBusy(false);
-      });
+      startedRef.current = true;
+      void startSso('Membuka sesi aplikasi dari Portal…');
       return;
     }
-    if (!isSsoCallback()) return;
-    let active = true;
-    setSsoBusy(true);
-    setError(null);
-    selesaikanSsoCallback()
-      .then(async (p) => {
-        if (!active || !p) return;
-        if (p.email) setEmail(p.email);
-        setSsoInfo('Identitas portal terverifikasi. Membuka sesi E-PRESENSI…');
-        const auto = await tukarSesiPortal();
-        if (!active) return;
-        if (!auto) {
-          setSsoInfo(
-            `Identitas portal terverifikasi${p.name ? ` sebagai ${p.name}` : ''}. ` +
-              (p.email
-                ? 'Masuk otomatis belum tersedia di perangkat ini; masukkan kata sandi E-PRESENSI untuk akun email tersebut sekali saja.'
-                : 'Email portal tidak tersedia; masuk dengan akun E-PRESENSI Anda.')
-          );
-        }
-      })
-      .catch((e) => {
-        if (active) setError(e instanceof Error ? e.message : 'Gagal memproses SSO portal.');
-      })
-      .finally(() => {
-        if (active) setSsoBusy(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (readAutoSso() === '1') return;
+    markAutoSso();
+    startedRef.current = true;
+    void startSso();
+  }, [loading, profile, ssoMode, runCallback, startSso]);
 
   if (!loading && profile) {
     return <Navigate to={homeFor(profile)} replace />;
@@ -235,88 +275,93 @@ export function LoginPage() {
               </p>
 
               <div className="mt-6">
-                <ErrorBanner message={error ?? validation} />
-                {ssoInfo && (
-                  <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-sm text-brand-900">
+                {ssoMode ? (
+                  <div className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-sm text-brand-900">
+                    <ErrorBanner message={ssoError} />
                     <p className="font-semibold">Masuk lewat Portal SMP 45 3</p>
-                    <p className="mt-0.5 leading-relaxed">{ssoInfo}</p>
+                    <p className="mt-0.5 leading-relaxed" aria-live="polite">
+                      {ssoInfo ?? 'Anda akan diarahkan ke Portal sekolah untuk verifikasi identitas.'}
+                    </p>
+                    {ssoBusy ? (
+                      <p className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-brand-700">
+                        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> Menghubungkan…
+                      </p>
+                    ) : (
+                      <Button className="mt-3" onClick={() => void startSso()}>
+                        Coba lagi
+                      </Button>
+                    )}
                   </div>
-                )}
-                <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                  <Field label="Email" error={validation}>
-                    <div className="relative">
-                      <Mail
-                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden
-                      />
-                      <TextInput
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={email}
-                        onChange={(event) => {
-                          setEmail(event.target.value);
-                          setValidation(null);
-                        }}
-                        placeholder="nama@sekolah.example"
-                        className="pl-10"
-                      />
-                    </div>
-                  </Field>
+                ) : (
+                  <>
+                    <ErrorBanner message={error ?? validation} />
+                    {!online && (
+                      <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                        <p className="font-semibold">Anda sedang offline</p>
+                        <p className="mt-0.5 leading-relaxed">
+                          SSO Portal membutuhkan koneksi. Masuk dengan email dan kata sandi yang tersimpan di perangkat ini.
+                        </p>
+                      </div>
+                    )}
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                      <Field label="Email" error={validation}>
+                        <div className="relative">
+                          <Mail
+                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            aria-hidden
+                          />
+                          <TextInput
+                            type="email"
+                            autoComplete="email"
+                            required
+                            value={email}
+                            onChange={(event) => {
+                              setEmail(event.target.value);
+                              setValidation(null);
+                            }}
+                            placeholder="nama@sekolah.example"
+                            className="pl-10"
+                          />
+                        </div>
+                      </Field>
 
-                  <Field label="Kata sandi">
-                    <div className="relative">
-                      <Lock
-                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden
-                      />
-                      <TextInput
-                        type={showPassword ? 'text' : 'password'}
-                        autoComplete="current-password"
-                        required
-                        minLength={10}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Masukkan kata sandi"
-                        className="pl-10 pr-12"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((visible) => !visible)}
-                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                      <Field label="Kata sandi">
+                        <div className="relative">
+                          <Lock
+                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            aria-hidden
+                          />
+                          <TextInput
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            required
+                            minLength={10}
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            placeholder="Masukkan kata sandi"
+                            className="pl-10 pr-12"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((visible) => !visible)}
+                            aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </Field>
+
+                      <Button
+                        type="submit"
+                        loading={busy}
+                        className="mt-1 min-h-11 w-full shadow-glow"
                       >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </Field>
-
-                  <Button
-                    type="submit"
-                    loading={busy}
-                    className="mt-1 min-h-11 w-full shadow-glow"
-                  >
-                    <LogIn className="h-4 w-4" /> Masuk
-                  </Button>
-                </form>
-
-                <div className="mt-4 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">atau</span>
-                  <span className="h-px flex-1 bg-slate-200" />
-                </div>
-                <button
-                  type="button"
-                  disabled={ssoBusy}
-                  onClick={() => { setError(null); setSsoBusy(true); void mulaiSsoPortal().catch((e) => { setError(e instanceof Error ? e.message : 'Gagal membuka Portal SSO.'); setSsoBusy(false); }); }}
-                  className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-50 disabled:opacity-60"
-                >
-                  <ShieldCheck className="h-4 w-4 text-brand-700" aria-hidden />
-                  {ssoBusy ? 'Menghubungkan ke Portal…' : 'Masuk dengan Portal SMP 45 3'}
-                </button>
-                <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500">
-                  Gunakan akun Portal SMP Empat Lima 3 Kedungpring (SSO) untuk verifikasi identitas.
-                </p>
+                        <LogIn className="h-4 w-4" /> Masuk
+                      </Button>
+                    </form>
+                  </>
+                )}
               </div>
 
               <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
