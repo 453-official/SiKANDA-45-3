@@ -13,6 +13,9 @@
 const PORTAL_SSO_BASE = import.meta.env.VITE_PORTAL_SSO_URL || 'https://smp45-3kdp.web.id';
 
 export const PORTAL_SSO = {
+  base: PORTAL_SSO_BASE,
+  // Tautan balik ke portal (dashboard portal menangani sesi yang sudah aktif).
+  returnUrl: `${PORTAL_SSO_BASE}/sso/return`,
   authorize: `${PORTAL_SSO_BASE}/api/sso/authorize`,
   token: `${PORTAL_SSO_BASE}/api/sso/token`,
   userinfo: `${PORTAL_SSO_BASE}/api/sso/userinfo`,

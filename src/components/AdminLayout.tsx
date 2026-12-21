@@ -11,6 +11,7 @@ import {
   ChevronsRight,
   Clock3,
   Database,
+  ExternalLink,
   Eye,
   FileText,
   Info,
@@ -34,6 +35,7 @@ import { errorMessage } from '../lib/supabase';
 import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib/displayMode';
 import { adminModuleForPath, adminPathsFor, canAccessAdminPath, canWriteModule, type AccessSubject } from '../lib/access';
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
+import { PORTAL_SSO } from '../lib/portalSso';
 import { ThemeToggle } from './ThemeToggle';
 import { AboutAppDialog } from './AboutAppCard';
 
@@ -255,6 +257,15 @@ export function AdminLayout() {
           <PanelLeft className="h-5 w-5" />
         </button>
         <ThemeToggle />
+        <a
+          href={PORTAL_SSO.returnUrl}
+          aria-label="Kembali ke Portal sekolah"
+          title="Kembali ke Portal"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-brand-200 bg-white/80 px-2.5 py-2 text-xs font-semibold text-brand-800 transition hover:bg-brand-50"
+        >
+          <ExternalLink className="h-4 w-4" aria-hidden />
+          <span className="hidden sm:inline">Portal</span>
+        </a>
         <button
           type="button"
           onClick={() => setAboutOpen(true)}
