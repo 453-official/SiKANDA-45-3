@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { BrowserQRCodeReader } from '@zxing/browser';
-import { Badge, Button, Card, ErrorBanner, InfoBanner, LoadingState, PageHeader } from '../../components/ui';
+import { Badge, Button, Card, ErrorBanner, Field, InfoBanner, LoadingState, PageHeader, TextInput } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
 import { ManualStudentPicker } from '../../components/ManualStudentPicker';
 import { getClasses, getStudents } from '../../lib/api';
@@ -30,6 +30,21 @@ export function ScannerPage() {
   }, []);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [manualNis, setManualNis] = useState('');
+  const [manualNisError, setManualNisError] = useState<string | null>(null);
+
+  const submitNis = () => {
+    const key = manualNis.trim();
+    if (!key) return;
+    const student = (roster?.students ?? []).find((item) => item.nis === key || item.nisn === key);
+    if (!student) {
+      setManualNisError('Siswa dengan NIS/NISN itu tidak ditemukan.');
+      return;
+    }
+    setManualNisError(null);
+    setManualNis('');
+    void handleManualStudent(student);
+  };
 
   const onGalleryFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -126,6 +141,31 @@ export function ScannerPage() {
             <InfoBanner>Mode offline: daftar siswa terakhir dari perangkat ini dipakai.</InfoBanner>
           </div>
         )}
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div className="min-w-40 flex-1">
+            <Field label="Input manual NIS/NISN" error={manualNisError}>
+              <TextInput
+                value={manualNis}
+                inputMode="numeric"
+                placeholder="mis. 2019001"
+                disabled={processing}
+                onChange={(event) => {
+                  setManualNis(event.target.value);
+                  setManualNisError(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    submitNis();
+                  }
+                }}
+              />
+            </Field>
+          </div>
+          <Button variant="secondary" onClick={submitNis} disabled={processing || !manualNis.trim()}>
+            Cari &amp; catat
+          </Button>
+        </div>
         <div className="mt-3">
           <ManualStudentPicker
             students={roster?.students ?? []}
