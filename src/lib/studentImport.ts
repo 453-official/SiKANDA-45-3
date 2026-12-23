@@ -62,10 +62,10 @@ export interface StudentImportOptions {
 type Column = 'nis' | 'nisn' | 'fullName' | 'className' | 'gender' | 'dob' | 'status' | 'portalEmail';
 
 const HEADER_ALIASES: Record<Column, string[]> = {
-  nis: ['nis', 'nomor_induk_siswa', 'nomor_induk', 'no_induk'],
+  nis: ['nis', 'nipd', 'nomor_induk_siswa', 'nomor_induk', 'no_induk'],
   nisn: ['nisn', 'nomor_induk_siswa_nasional', 'no_induk_nasional'],
   fullName: ['nama', 'nama_lengkap', 'nama_siswa', 'full_name', 'fullname', 'name'],
-  className: ['kelas', 'nama_kelas', 'class', 'class_name'],
+  className: ['kelas', 'nama_kelas', 'rombel', 'rombongan_belajar', 'class', 'class_name'],
   gender: ['jenis_kelamin', 'jk', 'gender', 'sex'],
   dob: ['tanggal_lahir', 'tgl_lahir', 'date_of_birth', 'birth_date', 'dob'],
   status: ['status', 'aktif', 'is_active', 'active', 'keaktifan'],

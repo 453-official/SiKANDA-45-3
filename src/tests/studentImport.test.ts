@@ -125,6 +125,22 @@ describe('impor data siswa', () => {
     });
   });
 
+  it('mengenali judul kolom ekspor Dapodik (NIPD & Rombel)', () => {
+    const rows = parseDelimited(
+      'NIPD;NISN;NAMA;ROMBEL;JK;TANGGAL LAHIR\n' +
+        '2002;1234567800;Siswa Dapodik;Kelas 7 A;L;20/02/2009'
+    );
+    const preview = parseStudentRows(rows, options());
+    expect(preview.insertCount).toBe(1);
+    expect(preview.rows[0]).toMatchObject({
+      nis: '2002',
+      full_name: 'Siswa Dapodik',
+      class_id: 'class-7a',
+      gender: 'male',
+      date_of_birth: '2009-02-20'
+    });
+  });
+
   it('menandai siswa yang sudah ada untuk dilewati atau diperbarui', () => {
     const rows = parseDelimited('NIS;NISN;Nama\n1001;1234567890;Siswa Lama');
     expect(parseStudentRows(rows, options()).rows[0]).toMatchObject({
