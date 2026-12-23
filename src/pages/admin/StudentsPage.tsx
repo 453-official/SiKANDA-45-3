@@ -99,6 +99,18 @@ export function StudentsPage() {
     return { students, classes, achievements };
   }, []);
   const canWrite = useAdminModuleWrite('data');
+  const [portalSync, setPortalSync] = useState<{ busy: boolean; message: string | null }>({ busy: false, message: null });
+
+  const syncPortal = async () => {
+    setPortalSync({ busy: true, message: null });
+    try {
+      const { data: result, error: invokeError } = await requireSupabase().functions.invoke('portal-sync', { body: {} });
+      if (invokeError) throw new Error(invokeError.message);
+      setPortalSync({ busy: false, message: `${result?.students ?? 0} siswa tersinkron ke portal.` });
+    } catch (caught) {
+      setPortalSync({ busy: false, message: errorMessage(caught) });
+    }
+  };
   const [search, setSearch] = useState('');
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -466,12 +478,16 @@ export function StudentsPage() {
                 </Button>
                 <Button onClick={() => openForm()}><Plus className="h-4 w-4" /> Tambah siswa</Button>
                 <Button variant="danger" onClick={resetData}>Reset data</Button>
+                <Button variant="secondary" loading={portalSync.busy} onClick={() => void syncPortal()}>
+                  Sinkronkan ke portal
+                </Button>
               </>
             )}
           </div>
         }
       />
       {error && <ErrorState message={error} onRetry={reload} />}
+      {portalSync.message && <p className="mb-3 text-sm text-slate-600">{portalSync.message}</p>}
       {loading && <LoadingState />}
       {!loading && !error && data && (
         <Card>
