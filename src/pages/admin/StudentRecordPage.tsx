@@ -103,6 +103,84 @@ const emptyHealth = (academicYearId: string | null): HealthForm => ({
 
 const PARENT_LABEL: Record<ParentKind, string> = { ayah: 'Ayah', ibu: 'Ibu', wali: 'Wali' };
 
+interface ExtraColumn {
+  key: string;
+  label: string;
+  type?: 'text' | 'number' | 'date';
+}
+
+interface ExtraTable {
+  table: string;
+  title: string;
+  description?: string;
+  yearScoped?: boolean;
+  keyColumn: 'id' | 'student_id';
+  columns: ExtraColumn[];
+}
+
+/** Seksi buku induk yang disimpan per baris (bukan agregasi modul lain). */
+const EXTRA_TABLES: ExtraTable[] = [
+  {
+    table: 'student_class_history',
+    title: 'F. Riwayat kelas & wali kelas',
+    yearScoped: true,
+    keyColumn: 'id',
+    columns: [
+      { key: 'class_name', label: 'Kelas' },
+      { key: 'homeroom_name', label: 'Wali kelas' },
+      { key: 'attendance_no', label: 'No. absen' },
+      { key: 'student_count', label: 'Jumlah siswa', type: 'number' },
+      { key: 'outcome', label: 'Keterangan (naik/tinggal)' }
+    ]
+  },
+  {
+    table: 'student_extracurriculars',
+    title: 'J. Ekstrakurikuler & pengembangan diri',
+    yearScoped: true,
+    keyColumn: 'id',
+    columns: [
+      { key: 'name', label: 'Jenis kegiatan' },
+      { key: 'grade', label: 'Nilai' },
+      { key: 'note', label: 'Keterangan' }
+    ]
+  },
+  {
+    table: 'student_scholarships',
+    title: 'K. Beasiswa / bantuan',
+    keyColumn: 'id',
+    columns: [
+      { key: 'kind', label: 'Jenis (PIP/KIP/lain)' },
+      { key: 'year', label: 'Tahun' },
+      { key: 'source', label: 'Sumber' },
+      { key: 'note', label: 'Keterangan' }
+    ]
+  },
+  {
+    table: 'student_character_notes',
+    title: 'L. Catatan kepribadian & bimbingan',
+    yearScoped: true,
+    keyColumn: 'id',
+    columns: [
+      { key: 'kind', label: 'Jenis (karakter/pelanggaran/konseling/wali_kelas)' },
+      { key: 'recorded_on', label: 'Tanggal', type: 'date' },
+      { key: 'note', label: 'Catatan' }
+    ]
+  },
+  {
+    table: 'student_graduations',
+    title: 'N. Kelulusan / meninggalkan sekolah',
+    keyColumn: 'student_id',
+    columns: [
+      { key: 'graduation_year', label: 'Tahun lulus' },
+      { key: 'graduation_date', label: 'Tanggal', type: 'date' },
+      { key: 'ijazah_number', label: 'No. ijazah' },
+      { key: 'skl_number', label: 'No. SKL' },
+      { key: 'next_school', label: 'Melanjutkan ke' },
+      { key: 'note', label: 'Keterangan' }
+    ]
+  }
+];
+
 export function StudentRecordPage() {
   const { profile } = useAuth();
   const { settings, logoUrl } = useSchoolSettings();
@@ -128,6 +206,8 @@ export function StudentRecordPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [activeYearId, setActiveYearId] = useState('');
+  const [extras, setExtras] = useState<Record<string, Array<Record<string, unknown>>>>({});
+  const [revisions, setRevisions] = useState<Array<{ id: string; note: string; changed_at: string }>>([]);
 
   const subject = { role: profile?.role, staff_category: profile?.staff_category, is_super_admin: profile?.is_super_admin };
   const category = toStaffCategory(profile?.staff_category);
@@ -210,6 +290,80 @@ export function StudentRecordPage() {
       active = false;
     };
   }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
+    const loadExtras = async () => {
+      try {
+        const client = requireSupabase();
+        const entries = await Promise.all(
+          EXTRA_TABLES.map(async (cfg) => {
+            const res = await client.from(cfg.table).select('*').eq('student_id', selectedId);
+            return [cfg.table, (res.data ?? []) as Array<Record<string, unknown>>] as const;
+          })
+        );
+        const revisionRes = await client
+          .from('student_record_revisions')
+          .select('id, note, changed_at')
+          .eq('student_id', selectedId)
+          .order('changed_at', { ascending: false })
+          .limit(50);
+        if (!active) return;
+        setExtras(Object.fromEntries(entries));
+        setRevisions((revisionRes.data ?? []) as Array<{ id: string; note: string; changed_at: string }>);
+      } catch (caught) {
+        if (active) setDetailError(errorMessage(caught));
+      }
+    };
+    void loadExtras();
+    return () => {
+      active = false;
+    };
+  }, [selectedId, message]);
+
+  const patchExtra = (table: string, index: number, patch: Record<string, unknown>) =>
+    setExtras((prev) => ({
+      ...prev,
+      [table]: (prev[table] ?? []).map((row, i) => (i === index ? { ...row, ...patch } : row))
+    }));
+
+  const saveExtraRow = async (cfg: ExtraTable, row: Record<string, unknown>) => {
+    if (!selected) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const client = requireSupabase();
+      const { __new, ...fields } = row;
+      void __new;
+      const result =
+        cfg.keyColumn === 'student_id'
+          ? await client.from(cfg.table).upsert({ ...fields, student_id: selected.id })
+          : fields.id
+            ? await client.from(cfg.table).update(fields).eq('id', String(fields.id))
+            : await client.from(cfg.table).insert({ ...fields, student_id: selected.id });
+      if (result.error) throw new Error(result.error.message);
+      setMessage(`${cfg.title} tersimpan.`);
+    } catch (caught) {
+      setDetailError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteExtraRow = async (cfg: ExtraTable, row: Record<string, unknown>) => {
+    if (!selected || !window.confirm('Hapus baris ini?')) return;
+    const client = requireSupabase();
+    const result =
+      cfg.keyColumn === 'student_id'
+        ? await client.from(cfg.table).delete().eq('student_id', selected.id)
+        : await client.from(cfg.table).delete().eq('id', String(row.id));
+    if (result.error) setDetailError(result.error.message);
+    else {
+      setMessage('Baris dihapus.');
+      setExtras((prev) => ({ ...prev, [cfg.table]: (prev[cfg.table] ?? []).filter((item) => item !== row) }));
+    }
+  };
 
   const attendance = useMemo(() => summarizeAttendance(related.attendance), [related.attendance]);
   const scores = useMemo(() => summarizeScores(related.scores.map((row) => ({ score: row.score, maxScore: row.maxScore }))), [related.scores]);
@@ -668,6 +822,102 @@ export function StudentRecordPage() {
                   )}
                 </Card>
               </div>
+
+              {EXTRA_TABLES.map((cfg) => (
+                <Card key={cfg.table}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="font-semibold text-slate-900">{cfg.title}</h2>
+                      {cfg.description && <p className="mt-0.5 text-sm text-slate-500">{cfg.description}</p>}
+                    </div>
+                    {canEditRecord && (
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setExtras((prev) => ({
+                            ...prev,
+                            [cfg.table]: [
+                              ...(prev[cfg.table] ?? []),
+                              { __new: true, ...(cfg.yearScoped ? { academic_year_id: activeYearId } : {}) }
+                            ]
+                          }))
+                        }
+                      >
+                        Tambah baris
+                      </Button>
+                    )}
+                  </div>
+                  {(extras[cfg.table] ?? []).length === 0 ? (
+                    <p className="mt-2 text-sm text-slate-500">Belum ada data.</p>
+                  ) : (
+                    <ul className="mt-3 space-y-2">
+                      {(extras[cfg.table] ?? []).map((row, index) => (
+                        <li key={String(row.id ?? row.student_id ?? `baru-${index}`)} className="rounded-xl border border-slate-200 p-2.5">
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            {cfg.yearScoped && (
+                              <Field label="Tahun pelajaran">
+                                <SelectInput
+                                  value={String(row.academic_year_id ?? '')}
+                                  disabled={!canEditRecord}
+                                  onChange={(event) => patchExtra(cfg.table, index, { academic_year_id: event.target.value || null })}
+                                >
+                                  <option value="">– Tidak ditentukan –</option>
+                                  {years.map((year) => (
+                                    <option key={year.id} value={year.id}>{year.name}</option>
+                                  ))}
+                                </SelectInput>
+                              </Field>
+                            )}
+                            {cfg.columns.map((column) => (
+                              <Field key={column.key} label={column.label}>
+                                <TextInput
+                                  type={column.type ?? 'text'}
+                                  value={String(row[column.key] ?? '')}
+                                  disabled={!canEditRecord}
+                                  onChange={(event) =>
+                                    patchExtra(cfg.table, index, {
+                                      [column.key]:
+                                        column.type === 'number'
+                                          ? event.target.value
+                                            ? Number(event.target.value)
+                                            : null
+                                          : event.target.value
+                                    })
+                                  }
+                                />
+                              </Field>
+                            ))}
+                          </div>
+                          {canEditRecord && (
+                            <div className="mt-2 flex justify-end gap-2">
+                              <Button variant="secondary" loading={busy} onClick={() => void saveExtraRow(cfg, row)}>
+                                Simpan
+                              </Button>
+                              <Button variant="ghost" className="text-rose-700" disabled={Boolean(row.__new)} onClick={() => void deleteExtraRow(cfg, row)}>
+                                Hapus
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+              ))}
+
+              <Card>
+                <h2 className="font-semibold text-slate-900">O. Lembar revisi data</h2>
+                <p className="mt-1 text-sm text-slate-500">Perubahan identitas buku induk tercatat otomatis.</p>
+                {revisions.length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-500">Belum ada revisi.</p>
+                ) : (
+                  <ul className="mt-3 space-y-1 text-xs text-slate-600">
+                    {revisions.map((row) => (
+                      <li key={row.id}>{formatDateTimeJakarta(row.changed_at)} · {row.note || '-'}</li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
             </>
           )}
         </div>
