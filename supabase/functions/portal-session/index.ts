@@ -120,7 +120,12 @@ Deno.serve(async (req: Request) => {
     await admin.from('profiles').update(patch).eq('id', userId);
   }
 
-  // 4) Buat token sesi sekali pakai; klien menukarnya lewat verifyOtp.
+  // 4) Simpan kategori AKTIF di app_metadata (hanya service_role yang bisa
+  //    menulis). RLS membacanya lewat auth.jwt() agar hak mengikuti kategori
+  //    yang dipilih di portal, bukan seluruh kategori yang dimiliki akun.
+  await admin.auth.admin.updateUserById(userId, { app_metadata: { active_category: staffCategory } });
+
+  // 5) Buat token sesi sekali pakai; klien menukarnya lewat verifyOtp.
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   const tokenHash = link.data?.properties?.hashed_token;
   if (link.error || !tokenHash) {
