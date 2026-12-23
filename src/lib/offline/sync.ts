@@ -1,5 +1,11 @@
 // Pengirim antrean presensi offline ke Supabase.
 // Setiap entri divalidasi ulang terhadap data sungguhan sebelum ditulis.
+//
+// Aturan konflik (dokumentasi): catatan presensi bersifat sekali-tulis dengan
+// kunci unik (siswa, jadwal, sesi). Bila perangkat lain sudah mencatat entri
+// yang sama, versi server yang menang: entri lokal dihapus sebagai terkirim
+// (bukan ditimpa), dan sync_id-nya disimpan di sync_state 'last_duplicates'
+// sebagai jejak audit.
 import { insertAttendanceRecord } from '../api';
 import {
   buildAttendanceInput,
@@ -37,6 +43,7 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
   running = true;
 
   const report: SyncReport = { total: 0, synced: 0, duplicate: 0, failed: 0 };
+  const duplicates: string[] = [];
 
   try {
     const entries = await listPendingAttendance();
@@ -44,6 +51,9 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
 
     for (const entry of entries) {
       if (entry.id === undefined) continue;
+
+      // Masih dalam masa backoff setelah kegagalan sebelumnya.
+      if (entry.next_attempt_at && Date.parse(entry.next_attempt_at) > Date.now()) continue;
 
       if (entry.attempts >= MAX_SYNC_ATTEMPTS) {
         await markPendingAttendanceFailed(
@@ -62,6 +72,7 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
           const manualResolution = await resolveManualStudent(entry.student_id, entry.session_type, date);
           if (manualResolution.duplicate) {
             await removePendingAttendance(entry.id);
+            duplicates.push(entry.sync_id);
             report.duplicate += 1;
             continue;
           }
@@ -82,6 +93,7 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
 
         if (resolution.duplicate) {
           await removePendingAttendance(entry.id);
+          duplicates.push(entry.sync_id);
           report.duplicate += 1;
           continue;
         }
@@ -98,7 +110,9 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
         report.synced += 1;
       } catch (error) {
         if (isDuplicateRecordError(error)) {
+          // Server sudah punya catatan yang sama (perangkat lain): server menang.
           await removePendingAttendance(entry.id);
+          duplicates.push(entry.sync_id);
           report.duplicate += 1;
         } else {
           await markPendingAttendanceFailed(entry.id, errorMessage(error));
@@ -110,6 +124,10 @@ export async function syncPendingAttendance(userId: string): Promise<SyncReport>
     const finishedAt = new Date().toISOString();
     await setSyncState('last_sync', finishedAt);
     await setSyncState('last_sync_result', JSON.stringify(report));
+    if (duplicates.length) {
+      // Jejak audit konflik: 20 terakhir yang diselesaikan dengan versi server.
+      await setSyncState('last_duplicates', JSON.stringify(duplicates.slice(-20)));
+    }
     return report;
   } finally {
     running = false;

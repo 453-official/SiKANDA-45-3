@@ -112,6 +112,30 @@ describe('sinkronisasi antrean presensi', () => {
     expect(await countPendingAttendance()).toBe(0);
   });
 
+  it('menghormati backoff: entri yang belum waktunya tidak dikirim', async () => {
+    await enqueueAttendance({
+      ...entry('sync-5'),
+      next_attempt_at: new Date(Date.now() + 60_000).toISOString()
+    });
+
+    const report = await syncPendingAttendance('guru-1');
+
+    expect(report).toEqual({ total: 1, synced: 0, duplicate: 0, failed: 0 });
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    expect(await countPendingAttendance()).toBe(1);
+  });
+
+  it('menjadwalkan kirim ulang dengan backoff setelah gagal', async () => {
+    await enqueueAttendance(entry('sync-6'));
+    mocks.resolve.mockRejectedValue(new Error('jaringan putus'));
+
+    await syncPendingAttendance('guru-1');
+
+    const [item] = await listPendingAttendance();
+    expect(item?.attempts).toBe(1);
+    expect(Date.parse(item?.next_attempt_at ?? '')).toBeGreaterThan(Date.now());
+  });
+
   it('berhenti mencoba setelah batas percobaan', async () => {
     await enqueueAttendance(entry('sync-4', MAX_SYNC_ATTEMPTS));
     const report = await syncPendingAttendance('guru-1');

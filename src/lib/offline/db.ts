@@ -16,6 +16,8 @@ export interface PendingAttendance {
   entry_source?: 'scanner' | 'manual' | null;
   attempts: number;
   last_error: string | null;
+  /** Kirim ulang paling cepat pada waktu ini (backoff setelah gagal). */
+  next_attempt_at?: string | null;
   created_at: string;
 }
 
@@ -118,6 +120,9 @@ export async function markPendingAttendanceFailed(
     entry.status = 'failed';
     entry.attempts += 1;
     entry.last_error = error;
+    // Backoff eksponensial: 15 detik, 30, 60, ... maksimal 10 menit.
+    const delayMs = Math.min(10 * 60_000, 15_000 * 2 ** (entry.attempts - 1));
+    entry.next_attempt_at = new Date(Date.now() + delayMs).toISOString();
     await tx.store.put(entry);
   }
   await tx.done;

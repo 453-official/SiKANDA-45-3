@@ -34,6 +34,9 @@ export function useAutoSync(): { error: string | null } {
     };
 
     void run();
+    // Coba lagi berkala selama online; entri yang sedang backoff akan dilewati
+    // oleh syncPendingAttendance sampai waktunya tiba.
+    const retryTimer = online ? window.setInterval(() => { lastRunRef.current = null; void run(); }, 60_000) : undefined;
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         // Tab baru kembali terlihat: izinkan percobaan ulang bila sebelumnya gagal.
@@ -44,6 +47,7 @@ export function useAutoSync(): { error: string | null } {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
+      if (retryTimer !== undefined) window.clearInterval(retryTimer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [online, user?.id]);
