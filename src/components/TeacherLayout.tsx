@@ -30,6 +30,7 @@ import { useDisplaySettings, useEffectiveMode, useRedetectOnRoute } from '../lib
 import { readText, writeText, STORAGE_KEYS } from '../lib/storage';
 import { PORTAL_SSO } from '../lib/portalSso';
 import { ThemeToggle } from './ThemeToggle';
+import { useIdleSignOut } from '../hooks/useIdleSignOut';
 import { AboutAppDialog } from './AboutAppCard';
 
 const nav = [
@@ -86,6 +87,11 @@ export function TeacherLayout() {
   const [displaySettings, updateDisplay] = useDisplaySettings();
   const forcedDisplay = displaySettings.device !== 'auto' || displaySettings.orientation !== 'auto';
   useRedetectOnRoute(location.pathname, displaySettings.device);
+
+  // Keluar otomatis setelah 60 menit tanpa aktivitas.
+  useIdleSignOut(() => {
+    void signOut().finally(() => navigate('/login', { replace: true }));
+  }, Boolean(profile));
 
   // Pindah halaman selalu mulai dari atas agar konten tidak tampak bertumpuk dengan header lengket.
   useEffect(() => {
