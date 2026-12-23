@@ -205,6 +205,7 @@ export function StudentRecordPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const [printRecap, setPrintRecap] = useState(false);
   const [activeYearId, setActiveYearId] = useState('');
   const [extras, setExtras] = useState<Record<string, Array<Record<string, unknown>>>>({});
   const [revisions, setRevisions] = useState<Array<{ id: string; note: string; changed_at: string }>>([]);
@@ -231,15 +232,18 @@ export function StudentRecordPage() {
 
   // Lembar cetak hanya tampil di media cetak; panggil dialog cetak setelah siap.
   useEffect(() => {
-    if (!printOpen) return;
-    const close = () => setPrintOpen(false);
+    if (!printOpen && !printRecap) return;
+    const close = () => {
+      setPrintOpen(false);
+      setPrintRecap(false);
+    };
     window.addEventListener('afterprint', close);
     const timer = window.setTimeout(() => window.print(), 300);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('afterprint', close);
     };
-  }, [printOpen]);
+  }, [printOpen, printRecap]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -463,6 +467,12 @@ export function StudentRecordPage() {
 
       {!selected && (
         <Card>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-slate-900">Daftar siswa</h2>
+            <Button variant="secondary" onClick={() => setPrintRecap(true)}>
+              <Printer className="h-4 w-4" aria-hidden /> Cetak rekap
+            </Button>
+          </div>
           <div className="mb-3 grid gap-2 sm:grid-cols-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -1007,6 +1017,62 @@ export function StudentRecordPage() {
               <p style={{ marginTop: '6mm', fontSize: '8pt', color: '#555' }}>
                 Dicetak {formatDateTimeJakarta(new Date().toISOString())} dari SiKANDA 45-3.
               </p>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {printRecap &&
+        createPortal(
+          <div className="print-sheet-root">
+            <div className="print-page" style={{ boxSizing: 'border-box', width: '210mm', minHeight: '297mm', padding: '15mm', background: '#ffffff', color: '#111111', fontFamily: "'Times New Roman', Times, serif", fontSize: '11pt', lineHeight: 1.4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5mm', borderBottom: '2px double #111', paddingBottom: '2mm' }}>
+                {logoUrl && <img src={logoUrl} alt="" style={{ width: '20mm', height: 'auto', objectFit: 'contain' }} />}
+                <div style={{ flex: 1, textAlign: 'center', lineHeight: 1.3 }}>
+                  <p style={{ fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: '9pt' }}>Sekolah Menengah Pertama</p>
+                  <p style={{ fontWeight: 800, fontSize: '15pt', textTransform: 'uppercase' }}>{settings?.school_name}</p>
+                  <p style={{ fontSize: '8.5pt' }}>{settings?.address}</p>
+                </div>
+                {logoUrl && <div style={{ width: '20mm' }} aria-hidden />}
+              </div>
+
+              <p style={{ marginTop: '5mm', textAlign: 'center', fontWeight: 800, fontSize: '13pt', letterSpacing: '0.06em' }}>REKAP BUKU INDUK PESERTA DIDIK</p>
+              <p style={{ textAlign: 'center', fontSize: '10pt' }}>
+                Tahun Pelajaran {activeYear?.name ?? '-'} · {filtered.length} siswa
+                {classFilter !== 'all' ? ` · Kelas ${className(classFilter)}` : ''}
+              </p>
+
+              <table style={{ width: '100%', marginTop: '4mm', borderCollapse: 'collapse', fontSize: '9.5pt' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #333', textAlign: 'left' }}>
+                    <th style={{ padding: '1.2mm', width: '8mm' }}>No</th>
+                    <th style={{ padding: '1.2mm' }}>Nama</th>
+                    <th style={{ padding: '1.2mm' }}>NISN</th>
+                    <th style={{ padding: '1.2mm' }}>NIS</th>
+                    <th style={{ padding: '1.2mm' }}>Kelas</th>
+                    <th style={{ padding: '1.2mm' }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((student, index) => (
+                    <tr key={student.id} style={{ borderBottom: '1px solid #eee' }}>
+                      <td style={{ padding: '1.2mm' }}>{index + 1}</td>
+                      <td style={{ padding: '1.2mm' }}>{student.full_name}</td>
+                      <td style={{ padding: '1.2mm' }}>{student.nisn ?? '-'}</td>
+                      <td style={{ padding: '1.2mm' }}>{student.nis ?? '-'}</td>
+                      <td style={{ padding: '1.2mm' }}>{className(student.class_id)}</td>
+                      <td style={{ padding: '1.2mm' }}>{student.is_active ? 'Aktif' : 'Nonaktif/alumni'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div style={{ marginTop: '10mm', width: '45%', marginLeft: 'auto', textAlign: 'left' }}>
+                <p>Kedungpring, {formatDisplayDate(new Date().toISOString().slice(0, 10))}</p>
+                <p>Kepala Sekolah,</p>
+                <div style={{ height: '16mm' }} />
+                <p style={{ fontWeight: 700, textDecoration: 'underline' }}>{settings?.principal_name || '-'}</p>
+              </div>
             </div>
           </div>,
           document.body
