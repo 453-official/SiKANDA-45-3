@@ -534,10 +534,15 @@ export function SiasPage() {
 
           {tab === 'induk' && (
             <Card>
-              <h2 className="font-semibold text-slate-900">Buku Induk Siswa</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Catat mutasi masuk/keluar/lulus; status aktif siswa ikut diperbarui otomatis.
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Buku Induk Siswa</h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Catat mutasi masuk/keluar/lulus; status aktif siswa ikut diperbarui otomatis.
+                  </p>
+                </div>
+                <Button onClick={() => navigate('/admin/sias/buku-induk')}>Buku Induk lengkap</Button>
+              </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 <TextInput
                   value={indukSearch}
