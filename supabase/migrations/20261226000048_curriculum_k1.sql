@@ -47,28 +47,6 @@ create trigger curriculum_structure_entries_updated_at
 alter table public.curriculum_structure_entries enable row level security;
 
 grant select, insert, update, delete on public.curriculum_structure_entries to authenticated;
-
--- Baca: staf aktif (guru pengampu memerlukan JP struktur untuk rekapnya).
--- Data struktur bukan data pribadi siswa, sehingga pola baca ini mengikuti
--- tabel akademik lain (subjects/teaching_assignments).
-drop policy if exists curriculum_structure_entries_select on public.curriculum_structure_entries;
-create policy curriculum_structure_entries_select on public.curriculum_structure_entries
-  for select to authenticated using (public.is_active_user());
-
--- Tulis: hanya penulis modul kurikulum (Waka Kurikulum/Admin/dll.).
-drop policy if exists curriculum_structure_entries_insert on public.curriculum_structure_entries;
-create policy curriculum_structure_entries_insert on public.curriculum_structure_entries
-  for insert to authenticated with check (public.can_write_module('kurikulum'));
-
-drop policy if exists curriculum_structure_entries_update on public.curriculum_structure_entries;
-create policy curriculum_structure_entries_update on public.curriculum_structure_entries
-  for update to authenticated using (public.can_write_module('kurikulum'))
-  with check (public.can_write_module('kurikulum'));
-
-drop policy if exists curriculum_structure_entries_delete on public.curriculum_structure_entries;
-create policy curriculum_structure_entries_delete on public.curriculum_structure_entries
-  for delete to authenticated using (public.can_write_module('kurikulum'));
-
 -- 2b) Kewenangan mapel per guru ------------------------------------------------
 create table if not exists public.teacher_subjects (
   teacher_id uuid not null references public.profiles (id) on delete cascade,
@@ -81,23 +59,23 @@ create index if not exists teacher_subjects_subject_idx on public.teacher_subjec
 
 alter table public.teacher_subjects enable row level security;
 grant select, insert, update, delete on public.teacher_subjects to authenticated;
+-- 3a) Kategori staf aktif (prasyarat can_read_module, aman dijalankan ulang) --
+create or replace function public.current_staff_category()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    nullif(auth.jwt() -> 'app_metadata' ->> 'active_category', ''),
+    (select p.staff_category from public.profiles p where p.id = auth.uid() and p.is_active),
+    'guru'
+  );
+$$;
 
-drop policy if exists teacher_subjects_select on public.teacher_subjects;
-create policy teacher_subjects_select on public.teacher_subjects
-  for select to authenticated using (public.is_active_user());
-
-drop policy if exists teacher_subjects_insert on public.teacher_subjects;
-create policy teacher_subjects_insert on public.teacher_subjects
-  for insert to authenticated with check (public.can_write_module('kurikulum'));
-
-drop policy if exists teacher_subjects_update on public.teacher_subjects;
-create policy teacher_subjects_update on public.teacher_subjects
-  for update to authenticated using (public.can_write_module('kurikulum'))
-  with check (public.can_write_module('kurikulum'));
-
-drop policy if exists teacher_subjects_delete on public.teacher_subjects;
-create policy teacher_subjects_delete on public.teacher_subjects
-  for delete to authenticated using (public.can_write_module('kurikulum'));
+revoke all on function public.current_staff_category() from public, anon;
+grant execute on function public.current_staff_category() to authenticated;
 
 -- 3) Modul kurikulum pada matriks tulis --------------------------------------
 create or replace function public.can_write_module(p_module text)
@@ -238,7 +216,42 @@ $$;
 
 revoke all on function public.can_read_module(text) from public, anon;
 grant execute on function public.can_read_module(text) to authenticated;
+-- Baca: staf aktif (guru pengampu memerlukan JP struktur untuk rekapnya).
+-- Data struktur bukan data pribadi siswa, sehingga pola baca ini mengikuti
+-- tabel akademik lain (subjects/teaching_assignments).
+drop policy if exists curriculum_structure_entries_select on public.curriculum_structure_entries;
+create policy curriculum_structure_entries_select on public.curriculum_structure_entries
+  for select to authenticated using (public.is_active_user());
 
+-- Tulis: hanya penulis modul kurikulum (Waka Kurikulum/Admin/dll.).
+drop policy if exists curriculum_structure_entries_insert on public.curriculum_structure_entries;
+create policy curriculum_structure_entries_insert on public.curriculum_structure_entries
+  for insert to authenticated with check (public.can_write_module('kurikulum'));
+
+drop policy if exists curriculum_structure_entries_update on public.curriculum_structure_entries;
+create policy curriculum_structure_entries_update on public.curriculum_structure_entries
+  for update to authenticated using (public.can_write_module('kurikulum'))
+  with check (public.can_write_module('kurikulum'));
+
+drop policy if exists curriculum_structure_entries_delete on public.curriculum_structure_entries;
+create policy curriculum_structure_entries_delete on public.curriculum_structure_entries
+  for delete to authenticated using (public.can_write_module('kurikulum'));
+drop policy if exists teacher_subjects_select on public.teacher_subjects;
+create policy teacher_subjects_select on public.teacher_subjects
+  for select to authenticated using (public.is_active_user());
+
+drop policy if exists teacher_subjects_insert on public.teacher_subjects;
+create policy teacher_subjects_insert on public.teacher_subjects
+  for insert to authenticated with check (public.can_write_module('kurikulum'));
+
+drop policy if exists teacher_subjects_update on public.teacher_subjects;
+create policy teacher_subjects_update on public.teacher_subjects
+  for update to authenticated using (public.can_write_module('kurikulum'))
+  with check (public.can_write_module('kurikulum'));
+
+drop policy if exists teacher_subjects_delete on public.teacher_subjects;
+create policy teacher_subjects_delete on public.teacher_subjects
+  for delete to authenticated using (public.can_write_module('kurikulum'));
 -- 5) Kapasitas & wali kelas boleh dikelola penulis modul kurikulum ------------
 -- Kebijakan tambahan (permissive) di samping kebijakan modul data yang ada.
 drop policy if exists classes_kurikulum_update on public.classes;
