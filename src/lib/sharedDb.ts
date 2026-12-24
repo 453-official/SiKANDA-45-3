@@ -95,6 +95,10 @@ export function mapClassRow(row: Row): ClassRow {
     grade_level: Number(row.grade_level ?? gradeFromName(name) ?? 0),
     academic_year_id: s(row.academic_year_id),
     homeroom_teacher_id: (row.homeroom_teacher_id as string | null) ?? null,
+    capacity:
+      row.capacity === null || row.capacity === undefined || row.capacity === ''
+        ? null
+        : Number(row.capacity),
   };
 }
 

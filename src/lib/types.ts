@@ -32,6 +32,32 @@ export interface ClassRow {
   grade_level: number;
   academic_year_id: string;
   homeroom_teacher_id: string | null;
+  /** Kuota isi rombel; null bila belum ditetapkan (UI memakai bawaan 32). */
+  capacity: number | null;
+}
+
+export type CurriculumGroup = 'wajib' | 'pilihan' | 'mulok';
+
+/** Satu baris struktur kurikulum: mapel per tingkat dengan JP per minggu. */
+export interface CurriculumEntry {
+  id: string;
+  academic_year_id: string;
+  grade_level: number;
+  subject_id: string | null;
+  subject_name: string;
+  jp_per_week: number;
+  group_kind: CurriculumGroup;
+  sort_order: number;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Kewenangan mengampu mapel per guru (untuk penjadwalan & pembagian tugas). */
+export interface TeacherSubject {
+  teacher_id: string;
+  subject_id: string;
+  created_at?: string;
 }
 
 export interface Student {

@@ -29,6 +29,8 @@ import type {
   CertificateBatch,
   CertificateRow,
   ClassRow,
+  CurriculumEntry,
+  CurriculumGroup,
   Device,
   LegalReference,
   Profile,
@@ -41,6 +43,7 @@ import type {
   StudentGroupMemberRow,
   StudentGroupRow,
   Subject,
+  TeacherSubject,
   TeachingAssignment
 } from './types';
 
@@ -556,6 +559,109 @@ export async function saveTeachingAssignment(input: {
 export async function deleteTeachingAssignment(id: string): Promise<void> {
   const { error } = await requireSupabase().from('teaching_assignments').delete().eq('id', id);
   if (error) throw new Error(errorMessage(error));
+}
+
+// ---------------------------------------------------------------------------
+// Kurikulum K1: struktur kurikulum & rombel
+// ---------------------------------------------------------------------------
+
+export interface CurriculumEntryInput {
+  academic_year_id: string;
+  grade_level: number;
+  subject_id: string | null;
+  subject_name: string;
+  jp_per_week: number;
+  group_kind: CurriculumGroup;
+  sort_order?: number;
+  note?: string;
+}
+
+export async function getCurriculumEntries(): Promise<CurriculumEntry[]> {
+  return unwrap<CurriculumEntry[]>(
+    requireSupabase()
+      .from('curriculum_structure_entries')
+      .select('*')
+      .order('grade_level', { ascending: true })
+      .order('sort_order', { ascending: true })
+  );
+}
+
+export async function createCurriculumEntry(input: CurriculumEntryInput): Promise<CurriculumEntry> {
+  return unwrap<CurriculumEntry>(
+    requireSupabase()
+      .from('curriculum_structure_entries')
+      .insert({ ...input, subject_name: input.subject_name.trim(), note: input.note ?? '', sort_order: input.sort_order ?? 0 })
+      .select()
+      .single()
+  );
+}
+
+export async function updateCurriculumEntry(id: string, input: CurriculumEntryInput): Promise<CurriculumEntry> {
+  return unwrap<CurriculumEntry>(
+    requireSupabase()
+      .from('curriculum_structure_entries')
+      .update({ ...input, subject_name: input.subject_name.trim(), note: input.note ?? '', sort_order: input.sort_order ?? 0 })
+      .eq('id', id)
+      .select()
+      .single()
+  );
+}
+
+export async function deleteCurriculumEntry(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('curriculum_structure_entries').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+/** Sisipkan baris-baris baru (hasil planTemplateEntries); baris lama tidak ditimpa. */
+export async function insertCurriculumEntries(
+  rows: Array<CurriculumEntryInput>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const { error } = await requireSupabase().from('curriculum_structure_entries').insert(rows);
+  if (error) throw new Error(errorMessage(error));
+  return rows.length;
+}
+
+/** Ubah kapasitas dan/atau wali kelas satu rombel (classes.homeroom_teacher_id tetap sumbernya). */
+export async function updateClassRombel(
+  id: string,
+  input: { capacity: number; homeroom_teacher_id: string | null }
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('classes')
+    .update({ capacity: input.capacity, homeroom_teacher_id: input.homeroom_teacher_id })
+    .eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+/** Kewenangan mapel per guru (dipakai Kurikulum & penjadwalan). */
+export async function getTeacherSubjects(): Promise<TeacherSubject[]> {
+  return unwrap<TeacherSubject[]>(
+    requireSupabase().from('teacher_subjects').select('*').order('created_at', { ascending: true })
+  );
+}
+
+/** Ganti seluruh kewenangan mapel satu guru dengan daftar mapel terpilih. */
+export async function saveTeacherSubjects(teacherId: string, subjectIds: string[]): Promise<void> {
+  const client = requireSupabase();
+  const unique = [...new Set(subjectIds)];
+  const { error: deleteError } = await client.from('teacher_subjects').delete().eq('teacher_id', teacherId);
+  if (deleteError) throw new Error(errorMessage(deleteError));
+  if (unique.length === 0) return;
+  const { error: insertError } = await client
+    .from('teacher_subjects')
+    .insert(unique.map((subject_id) => ({ teacher_id: teacherId, subject_id })));
+  if (insertError) throw new Error(errorMessage(insertError));
+}
+
+/** Pindah kelas massal lewat RPC (hanya mengubah class_id siswa aktif). */
+export async function moveStudentsToClass(studentIds: string[], classId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc('move_students_to_class', {
+    p_student_ids: studentIds,
+    p_class_id: classId
+  });
+  if (error) throw new Error(errorMessage(error));
+  return Number(data ?? 0);
 }
 
 export async function getAssessments(filter: {

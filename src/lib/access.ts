@@ -29,7 +29,7 @@ export interface StaffCategoryOption {
 export const STAFF_CATEGORIES: StaffCategoryOption[] = [
   { id: 'guru', label: 'Guru Mapel', description: 'Presensi, rekap, dan Studio Desain.' },
   { id: 'wali_kelas', label: 'Wali Kelas', description: 'Data siswa, presensi, rekap, dan Studio Desain.' },
-  { id: 'waka_kurikulum', label: 'Waka Kurikulum', description: 'Akademik, ujian, presensi, rekap, dan Studio Desain.' },
+  { id: 'waka_kurikulum', label: 'Waka Kurikulum', description: 'Kurikulum, akademik, ujian, presensi, rekap, dan Studio Desain.' },
   { id: 'waka_kesiswaan', label: 'Waka Kesiswaan', description: 'Kegiatan, ujian, presensi, rekap, SIAS, dan Studio Desain.' },
   { id: 'wakil_kepala', label: 'Wakil Kepala Sekolah', description: 'Seluruh modul operasional kecuali pengaturan sistem.' },
   { id: 'kepala_sekolah', label: 'Kepala Sekolah', description: 'Pemantauan seluruh modul dan pengaturan.' },
@@ -60,6 +60,7 @@ export const ADMIN_PATHS = {
   administrasi: '/admin/administrasi',
   siproks: '/admin/siproks',
   academic: '/admin/academic',
+  kurikulum: '/admin/kurikulum',
   studio: '/admin/studio',
   presensi: '/admin/presensi',
   kegiatan: '/admin/kegiatan-ujian',
@@ -70,7 +71,7 @@ export const ADMIN_PATHS = {
 
 export type AdminModule = keyof typeof ADMIN_PATHS;
 
-const { dashboard, data, sias, siproks, academic, studio, presensi, kegiatan, recap, administrasi, kalender } = ADMIN_PATHS;
+const { dashboard, data, sias, siproks, academic, kurikulum, studio, presensi, kegiatan, recap, administrasi, kalender } = ADMIN_PATHS;
 
 /**
  * Modul yang dipakai BERSAMA lintas kategori (bukan tugas tambahan).
@@ -85,17 +86,17 @@ const SHARED_ADMIN_MODULES: Partial<Record<AdminModule, StaffCategory[]>> = {
 const ADMIN_PATHS_BY_CATEGORY: Record<StaffCategory, string[]> = {
   guru: [],
   wali_kelas: [dashboard, administrasi, data, siproks, presensi, recap, studio, kalender],
-  waka_kurikulum: [dashboard, administrasi, data, siproks, academic, presensi, kegiatan, recap, studio, kalender],
+  waka_kurikulum: [dashboard, administrasi, data, siproks, academic, kurikulum, presensi, kegiatan, recap, studio, kalender],
   waka_kesiswaan: [dashboard, administrasi, data, presensi, kegiatan, recap, sias, siproks, studio, kalender],
-  wakil_kepala: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio, kalender],
-  kepala_sekolah: [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio, kalender],
+  wakil_kepala: [dashboard, administrasi, data, sias, siproks, academic, kurikulum, presensi, kegiatan, recap, studio, kalender],
+  kepala_sekolah: [dashboard, administrasi, data, sias, siproks, academic, kurikulum, presensi, kegiatan, recap, studio, kalender],
   // Administrasi untuk kategori berikut masuk lewat SHARED_ADMIN_MODULES.
   kepala_tu: [dashboard, data, sias, siproks, studio, kalender],
   kepala_lab: [dashboard, administrasi, data, sias, studio, kalender],
   kepala_perpus: [dashboard, administrasi, data, sias, studio, kalender],
   operator: [dashboard, data, studio, kalender],
   tendik: [dashboard, sias, studio, kalender],
-  admin: [dashboard, data, sias, siproks, academic, presensi, kegiatan, recap, studio, kalender]
+  admin: [dashboard, data, sias, siproks, academic, kurikulum, presensi, kegiatan, recap, studio, kalender]
 };
 
 /** Normalisasi nilai kategori dari database/input menjadi kategori yang dikenal. */
@@ -111,7 +112,7 @@ export function isSuperAdmin(subject: AccessSubject): boolean {
   return subject.role === 'administrator' && subject.is_super_admin === true;
 }
 
-const REGULAR_ADMIN_PATHS = [dashboard, administrasi, data, sias, siproks, academic, presensi, kegiatan, recap, studio, kalender];
+const REGULAR_ADMIN_PATHS = [dashboard, administrasi, data, sias, siproks, academic, kurikulum, presensi, kegiatan, recap, studio, kalender];
 
 /**
  * Semua path admin yang boleh dibuka subjek: hanya dari kategori AKTIF,
@@ -158,7 +159,7 @@ const WRITE_MODULES_BY_CATEGORY: Record<StaffCategory, AdminModule[]> = {
   // Presensi kelas dan rekap.
   wali_kelas: ['presensi', 'recap', 'studio'],
   // Modul bidang kurikulum: akademik, ujian/kegiatan, presensi, rekap.
-  waka_kurikulum: ['academic', 'kegiatan', 'presensi', 'recap', 'studio', 'kalender'],
+  waka_kurikulum: ['academic', 'kurikulum', 'kegiatan', 'presensi', 'recap', 'studio', 'kalender'],
   // Modul bidang kesiswaan: kegiatan, presensi, rekap, SIAS.
   waka_kesiswaan: ['kegiatan', 'presensi', 'recap', 'sias', 'studio'],
   // Seluruh modul operasional kecuali pengaturan sistem.
@@ -175,7 +176,7 @@ const WRITE_MODULES_BY_CATEGORY: Record<StaffCategory, AdminModule[]> = {
   // Tenaga kependidikan: SIAS.
   tendik: ['sias', 'studio'],
   // Admin Pengelola: seluruh modul operasional (pengaturan tetap super admin).
-  admin: ['data', 'sias', 'administrasi', 'siproks', 'academic', 'presensi', 'kegiatan', 'recap', 'studio', 'kalender']
+  admin: ['data', 'sias', 'administrasi', 'siproks', 'academic', 'kurikulum', 'presensi', 'kegiatan', 'recap', 'studio', 'kalender']
 };
 
 /** Modul yang dapat ditulis kategori (dipakai tes paritas dengan RLS SQL). */

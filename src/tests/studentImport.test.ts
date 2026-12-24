@@ -16,14 +16,16 @@ const classes: ClassRow[] = [
     name: '7A',
     grade_level: 7,
     academic_year_id: 'year-1',
-    homeroom_teacher_id: null
+    homeroom_teacher_id: null,
+    capacity: 32
   },
   {
     id: 'class-8b',
     name: '8B',
     grade_level: 8,
     academic_year_id: 'year-1',
-    homeroom_teacher_id: null
+    homeroom_teacher_id: null,
+    capacity: 32
   }
 ];
 
