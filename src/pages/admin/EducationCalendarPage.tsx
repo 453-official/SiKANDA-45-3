@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -285,11 +285,13 @@ export function EducationCalendarPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Total agenda" value={rows.length} />
-        <StatCard label="Terbit" value={publishedCount} />
-        <StatCard label="Draf" value={rows.length - publishedCount} />
-      </div>
+        <StatStrip
+          items={[
+            { label: "Total agenda", value: rows.length },
+            { label: "Terbit", value: publishedCount },
+            { label: "Draf", value: rows.length - publishedCount },
+          ]}
+        />
 
       <ErrorBanner message={error} />
       <ErrorBanner message={actionError} />

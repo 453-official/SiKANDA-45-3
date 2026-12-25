@@ -27,7 +27,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -667,18 +667,14 @@ export function KurikulumPage() {
         <EmptyState title="Belum ada tahun pelajaran" description="Tambahkan tahun pelajaran di menu Data Induk → Tahun Pelajaran." />
       ) : tab === 'rombel' ? (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Rombel" value={yearClasses.length} hint={selectedYear?.name ?? '-'} />
-            <StatCard label="Siswa aktif" value={activeStudentTotal} />
-            <StatCard label="Total kapasitas" value={totalCapacity} />
-            <StatCard
-              label="Melebihi kapasitas"
-              value={[...rosterByClass.values()].filter((roster, index) => {
-                const kelas = yearClasses[index];
-                return kelas ? rombelStatus(roster.length, effectiveCapacity(kelas)) === 'lebih' : false;
-              }).length}
-            />
-          </div>
+          <StatStrip
+            items={[
+              { label: "Rombel", value: yearClasses.length, hint: selectedYear?.name ?? '-' },
+              { label: "Siswa aktif", value: activeStudentTotal },
+              { label: "Total kapasitas", value: totalCapacity },
+              { label: "Melebihi kapasitas", value: [...rosterByClass.values()].filter((roster, index) => {const kelas = yearClasses[index]; return kelas ? rombelStatus(roster.length, effectiveCapacity(kelas)) === 'lebih' : false; }).length },
+            ]}
+          />
 
           <Card>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -817,12 +813,14 @@ export function KurikulumPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Guru cukup (24–40 JP)" value={loadSummary.cukup} hint={`Minimal ${MIN_TEACHING_JP} JP untuk sertifikasi`} />
-            <StatCard label="Guru kurang dari 24 JP" value={loadSummary.kurang} hint="Peringatan kekurangan beban" />
-            <StatCard label="Guru lebih dari 40 JP" value={loadSummary.lebih} hint={`Batas maksimal ${MAX_TEACHING_JP} JP`} />
-            <StatCard label="Penugasan belum ber-JP" value={loadSummary.missing} hint="Atur struktur kurikulum tingkat terkait" />
-          </div>
+          <StatStrip
+            items={[
+              { label: "Guru cukup (24–40 JP)", value: loadSummary.cukup, hint: `Minimal ${MIN_TEACHING_JP} JP untuk sertifikasi` },
+              { label: "Guru kurang dari 24 JP", value: loadSummary.kurang, hint: "Peringatan kekurangan beban" },
+              { label: "Guru lebih dari 40 JP", value: loadSummary.lebih, hint: `Batas maksimal ${MAX_TEACHING_JP} JP` },
+              { label: "Penugasan belum ber-JP", value: loadSummary.missing, hint: "Atur struktur kurikulum tingkat terkait" },
+            ]}
+          />
 
           {/* Struktur kurikulum */}
           <Card>

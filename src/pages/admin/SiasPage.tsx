@@ -12,7 +12,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -491,23 +491,17 @@ export function SiasPage() {
 
           {tab === 'ringkasan' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatCard label="Siswa aktif" value={activeStudents} hint={`${inactiveStudents} nonaktif/alumni`} />
-                <StatCard label="Mutasi tahun ini" value={mutationsThisYear} hint={year} />
-                <StatCard label="Surat bulan ini" value={lettersThisMonth} />
-                <StatCard label="Staf aktif" value={staffActive} hint={`${data.staff.length} tercatat`} />
-                <StatCard
-                  label="Inventaris"
-                  value={data.assets.reduce((total, asset) => total + asset.quantity, 0)}
-                  hint={`${data.assets.length} jenis aset`}
-                />
-                <StatCard label="Agenda mendatang" value={upcomingAgenda(data.agenda, todayInJakarta()).length} />
-                <StatCard
-                  label="Pengumuman aktif"
-                  value={data.announcements.filter((item) => item.is_active).length}
-                  hint={`${data.announcements.length} total`}
-                />
-              </div>
+              <StatStrip
+                items={[
+                  { label: "Siswa aktif", value: activeStudents, hint: `${inactiveStudents} nonaktif/alumni` },
+                  { label: "Mutasi tahun ini", value: mutationsThisYear, hint: year },
+                  { label: "Surat bulan ini", value: lettersThisMonth },
+                  { label: "Staf aktif", value: staffActive, hint: `${data.staff.length} tercatat` },
+                  { label: "Inventaris", value: data.assets.reduce((total, asset) => total + asset.quantity,0), hint: `${data.assets.length} jenis aset` },
+                  { label: "Agenda mendatang", value: upcomingAgenda(data.agenda, todayInJakarta()).length },
+                  { label: "Pengumuman aktif", value: data.announcements.filter((item) => item.is_active).length, hint: `${data.announcements.length} total` },
+                ]}
+              />
               <Card>
                 <h2 className="font-semibold text-slate-900">Arsip terbaru</h2>
                 {data.letters.length === 0 ? (

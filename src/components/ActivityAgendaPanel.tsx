@@ -10,7 +10,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput,
   TextareaInput
 } from './ui';
@@ -205,12 +205,14 @@ export function ActivityAgendaPanel({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Agenda" value={items.length} />
-        <StatCard label="Hari kegiatan" value={sections.length} />
-        <StatCard label="Mapel terdampak" value={subjectIds.length} />
-        <StatCard label="Tabrakan waktu" value={overlaps.length} />
-      </div>
+        <StatStrip
+          items={[
+            { label: "Agenda", value: items.length },
+            { label: "Hari kegiatan", value: sections.length },
+            { label: "Mapel terdampak", value: subjectIds.length },
+            { label: "Tabrakan waktu", value: overlaps.length },
+          ]}
+        />
 
       <ErrorBanner message={error} />
 

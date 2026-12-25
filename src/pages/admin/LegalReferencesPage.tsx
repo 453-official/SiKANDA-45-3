@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -194,11 +194,13 @@ export function LegalReferencesPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Total referensi" value={refs.length} />
-        <StatCard label="Berlaku" value={refs.filter((ref) => ref.status === 'berlaku').length} />
-        <StatCard label="Perlu diperiksa" value={needsCheck.length} />
-      </div>
+        <StatStrip
+          items={[
+            { label: "Total referensi", value: refs.length },
+            { label: "Berlaku", value: refs.filter((ref) => ref.status === 'berlaku').length },
+            { label: "Perlu diperiksa", value: needsCheck.length },
+          ]}
+        />
 
       <div className="mb-3 rounded-2xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200 ring-inset">
         <strong>Jangan mengarang nomor peraturan.</strong> Isi nomor, judul, instansi, dan tautan resmi dari JDIH

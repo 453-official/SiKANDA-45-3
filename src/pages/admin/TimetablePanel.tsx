@@ -11,7 +11,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -687,16 +687,14 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Slot KBM per minggu" value={kbmSlotCount} hint="Jam pelajaran yang dapat diisi" />
-        <StatCard label="JP terjadwal" value={filledCount} hint={`Tahun ${yearName || '-'}`} />
-        <StatCard label="Rombel" value={yearClasses.length} hint="Kelas pada tahun terpilih" />
-        <StatCard
-          label="Mapel kelas terpilih sesuai struktur"
-          value={`${selectedClassProgress.filter((p) => p.status === 'pas').length}/${selectedClassProgress.length}`}
-          hint={selectedClass ? `Kelas ${selectedClass.name}` : '-'}
-        />
-      </div>
+      <StatStrip
+        items={[
+          { label: "Slot KBM per minggu", value: kbmSlotCount, hint: "Jam pelajaran yang dapat diisi" },
+          { label: "JP terjadwal", value: filledCount, hint: `Tahun ${yearName || '-'}` },
+          { label: "Rombel", value: yearClasses.length, hint: "Kelas pada tahun terpilih" },
+          { label: "Mapel kelas terpilih sesuai struktur", value: `${selectedClassProgress.filter((p) => p.status === 'pas').length}/${selectedClassProgress.length}`, hint: selectedClass ? `Kelas ${selectedClass.name}` : '-' },
+        ]}
+      />
 
       <ErrorBanner message={error ?? actionError} />
       {notice && (

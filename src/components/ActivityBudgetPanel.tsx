@@ -11,7 +11,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput
 } from './ui';
 import {
@@ -231,12 +231,14 @@ export function ActivityBudgetPanel({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Rencana" value={formatRupiah(summary.planned)} />
-        <StatCard label="Realisasi" value={formatRupiah(summary.realized)} />
-        <StatCard label="Sisa anggaran" value={formatRupiah(summary.remaining)} />
-        <StatCard label="Item kebutuhan" value={summary.itemCount} />
-      </div>
+        <StatStrip
+          items={[
+            { label: "Rencana", value: formatRupiah(summary.planned) },
+            { label: "Realisasi", value: formatRupiah(summary.realized) },
+            { label: "Sisa anggaran", value: formatRupiah(summary.remaining) },
+            { label: "Item kebutuhan", value: summary.itemCount },
+          ]}
+        />
 
       {summary.bySource.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">

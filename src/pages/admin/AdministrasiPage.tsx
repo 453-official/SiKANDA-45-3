@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, CalendarDays, ChevronRight, Clock3, FileText, Palette, Scale } from 'lucide-react';
-import { Badge, LoadingState, PageHeader, StatCard } from '../../components/ui';
+import { Badge, LoadingState, PageHeader, StatStrip } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { canAccessAdminPath, type AccessSubject } from '../../lib/access';
@@ -92,23 +92,23 @@ export function AdministrasiPage() {
       />
 
       {(canActivities || canDocs) && (
-        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-5 space-y-2">
           {canActivities && (
-            <>
-              <StatCard label="Kegiatan aktif" value={activeActivities.length} hint={`${activities.length} kegiatan tercatat`} />
-              <StatCard label="Kegiatan mendatang" value={upcomingActivities.length} />
-            </>
+            <StatStrip
+              items={[
+                { label: "Kegiatan aktif", value: activeActivities.length, hint: `${activities.length} kegiatan tercatat` },
+                { label: "Kegiatan mendatang", value: upcomingActivities.length },
+              ]}
+            />
           )}
           {canDocs && (
-            <>
-              <StatCard label="Dokumen draft" value={drafts.length} />
-              <StatCard
-                label="Menunggu pemeriksaan"
-                value={submitted.length}
-                hint={`${issued.length} dokumen terbit`}
-              />
-              <StatCard label="Template aktif" value={templates.filter((tpl) => tpl.is_active).length} />
-            </>
+            <StatStrip
+              items={[
+                { label: "Dokumen draft", value: drafts.length },
+                { label: "Menunggu pemeriksaan", value: submitted.length, hint: `${issued.length} dokumen terbit` },
+                { label: "Template aktif", value: templates.filter((tpl) => tpl.is_active).length },
+              ]}
+            />
           )}
         </div>
       )}

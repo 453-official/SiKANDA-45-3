@@ -31,7 +31,7 @@ import {
   NumberField,
   PageHeader,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -1443,14 +1443,16 @@ export function SiasDocumentsPage() {
 
           {tab === 'dashboard' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <StatCard label="Total dokumen" value={documents.length} />
-                <StatCard label="Surat keluar" value={keluarCount} />
-                <StatCard label="SK" value={skCount} />
-                <StatCard label="Surat tugas" value={stCount} />
-                <StatCard label="Draft" value={draftCount} />
-                <StatCard label="Diterbitkan" value={issuedCount} hint={`${documents.filter((d) => d.status === 'cancelled').length} dibatalkan`} />
-              </div>
+              <StatStrip
+                items={[
+                  { label: "Total dokumen", value: documents.length },
+                  { label: "Surat keluar", value: keluarCount },
+                  { label: "SK", value: skCount },
+                  { label: "Surat tugas", value: stCount },
+                  { label: "Draft", value: draftCount },
+                  { label: "Diterbitkan", value: issuedCount, hint: `${documents.filter((d) => d.status === 'cancelled').length} dibatalkan` },
+                ]}
+              />
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
                   <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Dokumen terbaru</h2>

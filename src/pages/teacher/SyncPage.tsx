@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, ErrorBanner, InfoBanner, LoadingState, PageHeader, StatCard } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBanner, InfoBanner, LoadingState, PageHeader, StatStrip } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
@@ -87,12 +87,14 @@ export function SyncPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="Koneksi" value={online ? 'Online' : 'Offline'} />
-            <StatCard label="Antrean" value={data.length} />
-            <StatCard label="Terkirim" value={report?.synced ?? 0} />
-            <StatCard label="Gagal" value={report?.failed ?? 0} />
-          </div>
+          <StatStrip
+            items={[
+              { label: "Koneksi", value: online ? 'Online' : 'Offline' },
+              { label: "Antrean", value: data.length },
+              { label: "Terkirim", value: report?.synced ?? 0 },
+              { label: "Gagal", value: report?.failed ?? 0 },
+            ]}
+          />
 
           {report && (
             <Card>

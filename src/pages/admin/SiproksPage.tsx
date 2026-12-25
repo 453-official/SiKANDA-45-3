@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatCard,
+  StatStrip,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -388,12 +388,14 @@ export function SiproksPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="Total program" value={programs.length} hint={`${running.length} berjalan/tertunda`} />
-            <StatCard label="Progres rata-rata" value={`${averageProgress(programs)}%`} />
-            <StatCard label="Anggaran rencana" value={formatRupiah(summary.planned)} />
-            <StatCard label="Serapan anggaran" value={`${summary.percent}%`} hint={formatRupiah(summary.realized)} />
-          </div>
+          <StatStrip
+            items={[
+              { label: "Total program", value: programs.length, hint: `${running.length} berjalan/tertunda` },
+              { label: "Progres rata-rata", value: `${averageProgress(programs)}%` },
+              { label: "Anggaran rencana", value: formatRupiah(summary.planned) },
+              { label: "Serapan anggaran", value: `${summary.percent}%`, hint: formatRupiah(summary.realized) },
+            ]}
+          />
 
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-2">

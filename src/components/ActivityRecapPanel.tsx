@@ -8,7 +8,7 @@ import {
   Field,
   LoadingState,
   SelectInput,
-  StatCard
+  StatStrip
 } from './ui';
 import { useAsyncData } from '../hooks/useAsyncData';
 import {
@@ -247,20 +247,14 @@ export function ActivityRecapPanel({ initialActivityId = '' }: { initialActivity
         />
       ) : (
         <div className="mt-4 space-y-5">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Total peserta" value={recap.totalParticipants} />
-            <StatCard label="Tanggal tercatat" value={recap.dates.length} />
-            <StatCard
-              label="Sel terisi"
-              value={`${recap.filledCells}/${recap.expectedCells}`}
-              hint={
-                recap.expectedCells > 0
-                  ? `${Math.round((recap.filledCells / recap.expectedCells) * 1000) / 10}% dari target peserta × tanggal`
-                  : undefined
-              }
-            />
-            <StatCard label="Belum dicatat" value={recap.expectedCells - recap.filledCells} />
-          </div>
+          <StatStrip
+            items={[
+              { label: "Total peserta", value: recap.totalParticipants },
+              { label: "Tanggal tercatat", value: recap.dates.length },
+              { label: "Sel terisi", value: `${recap.filledCells}/${recap.expectedCells}`, hint: recap.expectedCells > 0 ? `${Math.round((recap.filledCells / recap.expectedCells) * 1000) / 10}% dari target peserta × tanggal` : undefined },
+              { label: "Belum dicatat", value: recap.expectedCells - recap.filledCells },
+            ]}
+          />
 
           <div>
             <h3 className="text-sm font-bold text-slate-800">Per status (seluruh tanggal)</h3>

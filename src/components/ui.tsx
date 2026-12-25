@@ -255,6 +255,32 @@ export function StatCard({ label, value, hint }: { label: string; value: string 
   );
 }
 
+export interface StatStripItem {
+  label: string;
+  value: string | number;
+  hint?: string;
+}
+
+/**
+ * Ringkasan satu baris untuk halaman selain dashboard (dashboard tetap
+ * memakai StatCard besar). Label + angka sebaris, membungkus rapi di HP,
+ * menggantikan grid kartu yang menumpuk tinggi sebelum konten utama.
+ */
+export function StatStrip({ items }: { items: StatStripItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/70 bg-white/85 px-4 py-2.5 shadow-card ring-1 ring-brand-950/5 backdrop-blur-xl">
+      {items.map((item, index) => (
+        <span key={`${item.label}-${index}`} className="inline-flex flex-wrap items-baseline gap-x-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{item.label}</span>
+          <span className="font-heading text-base font-bold leading-tight text-brand-950">{item.value}</span>
+          {item.hint && <span className="text-[11px] leading-tight text-slate-400">({item.hint})</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function Modal({
   open,
   title,
