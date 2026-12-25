@@ -126,6 +126,109 @@ export function summarizeScores(rows: Array<{ score: number; maxScore: number }>
   };
 }
 
+export interface SemesterScoreInput {
+  title: string;
+  score: number | null;
+  maxScore: number;
+  academicYearId?: string | null;
+  subjectId?: string | null;
+}
+
+export interface SemesterAssessmentDetail {
+  title: string;
+  score: number;
+  maxScore: number;
+  normalized: number;
+}
+
+export interface SemesterSubjectScore {
+  subjectId: string | null;
+  subjectName: string;
+  average: number;
+  count: number;
+  assessments: SemesterAssessmentDetail[];
+}
+
+export interface SemesterScoreGroup {
+  yearId: string | null;
+  yearLabel: string;
+  semester: number | null;
+  subjects: SemesterSubjectScore[];
+  average: number;
+  count: number;
+}
+
+/**
+ * Kumpulan nilai per tahun pelajaran/semester dan per mata pelajaran
+ * untuk tab Nilai Buku Induk. Nilai dinormalisasi ke skala 100 seperti
+ * ringkasan keseluruhan; baris tak valid dilewati.
+ */
+export function groupScoresBySemester(
+  rows: SemesterScoreInput[],
+  years: Array<{ id: string; name: string; semester: number }>,
+  subjects: Array<{ id: string; name: string }>
+): SemesterScoreGroup[] {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const yearById = new Map(years.map((y) => [y.id, y]));
+  const subjectById = new Map(subjects.map((s) => [s.id, s]));
+  interface Acc {
+    normalizedList: number[];
+    subjects: Map<string, { subjectId: string | null; subjectName: string; list: SemesterAssessmentDetail[] }>;
+  }
+  const byYear = new Map<string, Acc>();
+  for (const row of rows) {
+    if (row.score === null || !Number.isFinite(row.score) || !(row.maxScore > 0)) continue;
+    const normalized = Math.max(0, Math.min(100, (row.score / row.maxScore) * 100));
+    const yearKey = row.academicYearId ?? '';
+    let acc = byYear.get(yearKey);
+    if (!acc) {
+      acc = { normalizedList: [], subjects: new Map() };
+      byYear.set(yearKey, acc);
+    }
+    acc.normalizedList.push(normalized);
+    const subjectKey = row.subjectId ?? '';
+    let subj = acc.subjects.get(subjectKey);
+    if (!subj) {
+      subj = {
+        subjectId: row.subjectId ?? null,
+        subjectName: subjectById.get(row.subjectId ?? '')?.name ?? 'Tanpa mata pelajaran',
+        list: []
+      };
+      acc.subjects.set(subjectKey, subj);
+    }
+    subj.list.push({ title: row.title, score: row.score, maxScore: row.maxScore, normalized: round(normalized) });
+  }
+  const groups: SemesterScoreGroup[] = [];
+  for (const [yearKey, acc] of byYear.entries()) {
+    const year = yearKey ? yearById.get(yearKey) : undefined;
+    const subjectRows: SemesterSubjectScore[] = [...acc.subjects.values()]
+      .map((s) => ({
+        subjectId: s.subjectId,
+        subjectName: s.subjectName,
+        average: round(s.list.reduce((a, b) => a + b.normalized, 0) / s.list.length),
+        count: s.list.length,
+        assessments: s.list
+      }))
+      .sort((a, b) => a.subjectName.localeCompare(b.subjectName));
+    groups.push({
+      yearId: yearKey || null,
+      yearLabel: year?.name ?? 'Tanpa tahun pelajaran',
+      semester: year?.semester ?? null,
+      subjects: subjectRows,
+      average: round(acc.normalizedList.reduce((a, b) => a + b, 0) / acc.normalizedList.length),
+      count: acc.normalizedList.length
+    });
+  }
+  groups.sort((a, b) => {
+    if (a.yearId === null && b.yearId !== null) return 1;
+    if (b.yearId === null && a.yearId !== null) return -1;
+    const byName = a.yearLabel.localeCompare(b.yearLabel);
+    if (byName !== 0) return byName;
+    return (a.semester ?? 0) - (b.semester ?? 0);
+  });
+  return groups;
+}
+
 /** Seksi A-O: mana yang sudah terisi untuk satu siswa. */
 export function sectionCompleteness(input: {
   student: { nis: string | null; nisn: string | null; full_name: string; date_of_birth: string | null; gender: string | null };

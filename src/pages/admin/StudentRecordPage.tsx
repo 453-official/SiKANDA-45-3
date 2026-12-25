@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, BookOpenCheck, Printer, Save, Search } from 'lucide-react';
+import { ArrowLeft, BookOpenCheck, GraduationCap, Printer, Save, Search } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -18,9 +18,10 @@ import {
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { useSchoolSettings } from '../../hooks/useSchoolSettings';
-import { getAcademicYears, getClasses, getStudents } from '../../lib/api';
+import { getAcademicYears, getClasses, getStudents, getSubjects } from '../../lib/api';
 import { canWriteModule, toStaffCategory } from '../../lib/access';
 import {
+  groupScoresBySemester,
   sectionCompleteness,
   summarizeAttendance,
   summarizeScores,
@@ -196,7 +197,7 @@ export function StudentRecordPage() {
   const [health, setHealth] = useState<HealthForm[]>([]);
   const [related, setRelated] = useState<{
     attendance: Array<{ status: 'present' | 'late' | 'absent' | 'sick' | 'excused' }>;
-    scores: Array<{ title: string; score: number; maxScore: number }>;
+    scores: Array<{ title: string; score: number; maxScore: number; academicYearId: string | null; subjectId: string | null }>;
     achievements: Array<{ id: string; title: string; level: string; issuer: string; achieved_on: string }>;
     mutations: Array<{ id: string; kind: string; effective_date: string; note: string }>;
   }>({ attendance: [], scores: [], achievements: [], mutations: [] });
@@ -204,6 +205,7 @@ export function StudentRecordPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<'data' | 'nilai'>('data');
   const [printOpen, setPrintOpen] = useState(false);
   const [printRecap, setPrintRecap] = useState(false);
   const [activeYearId, setActiveYearId] = useState('');
@@ -216,19 +218,29 @@ export function StudentRecordPage() {
   const canEditRecord = canWriteModule(subject, 'sias') && (isAdmin || ['kepala_tu', 'operator'].includes(category));
 
   const { data, loading, error } = useAsyncData(async () => {
-    const [students, classes, years] = await Promise.all([getStudents(), getClasses(), getAcademicYears()]);
-    return { students, classes, years };
+    const [students, classes, years, subjects] = await Promise.all([
+      getStudents(),
+      getClasses(),
+      getAcademicYears(),
+      getSubjects()
+    ]);
+    return { students, classes, years, subjects };
   }, []);
 
   const students = useMemo(() => data?.students ?? [], [data?.students]);
   const classes: ClassRow[] = data?.classes ?? [];
-  const years: AcademicYear[] = data?.years ?? [];
+  const years: AcademicYear[] = useMemo(() => data?.years ?? [], [data?.years]);
+  const subjects = useMemo(() => data?.subjects ?? [], [data?.subjects]);
   const activeYear = years.find((year) => year.is_active) ?? null;
   const selected = students.find((student) => student.id === selectedId) ?? null;
 
   useEffect(() => {
     if (!activeYearId && activeYear) setActiveYearId(activeYear.id);
   }, [activeYear, activeYearId]);
+
+  useEffect(() => {
+    setDetailTab('data');
+  }, [selectedId]);
 
   // Lembar cetak hanya tampil di media cetak; panggil dialog cetak setelah siap.
   useEffect(() => {
@@ -260,7 +272,7 @@ export function StudentRecordPage() {
           client.from('attendance_records').select('status').eq('student_id', selectedId).limit(2000),
           client
             .from('assessment_scores')
-            .select('score, assessments(title, max_score)')
+            .select('score, assessments(title, max_score, academic_year_id, subject_id)')
             .eq('student_id', selectedId),
           client.from('student_achievements').select('*').eq('student_id', selectedId).order('achieved_on', { ascending: false }),
           client.from('student_mutations').select('*').eq('student_id', selectedId).order('effective_date', { ascending: false })
@@ -277,9 +289,18 @@ export function StudentRecordPage() {
         setHealth(((healthRes.data ?? []) as StudentHealthCheck[]).map((row) => ({ ...row })));
         setRelated({
           attendance: (attendanceRes.data ?? []) as Array<{ status: 'present' | 'late' | 'absent' | 'sick' | 'excused' }>,
-          scores: ((scoreRes.data ?? []) as unknown as Array<{ score: number | null; assessments: { title: string; max_score: number } | null }>)
+          scores: ((scoreRes.data ?? []) as unknown as Array<{
+            score: number | null;
+            assessments: { title: string; max_score: number; academic_year_id: string | null; subject_id: string | null } | null;
+          }>)
             .filter((row) => row.assessments && row.score !== null)
-            .map((row) => ({ title: row.assessments?.title ?? '-', score: Number(row.score), maxScore: Number(row.assessments?.max_score ?? 100) })),
+            .map((row) => ({
+              title: row.assessments?.title ?? '-',
+              score: Number(row.score),
+              maxScore: Number(row.assessments?.max_score ?? 100),
+              academicYearId: row.assessments?.academic_year_id ?? null,
+              subjectId: row.assessments?.subject_id ?? null
+            })),
           achievements: (achievementRes.data ?? []) as Array<{ id: string; title: string; level: string; issuer: string; achieved_on: string }>,
           mutations: (mutationRes.data ?? []) as Array<{ id: string; kind: string; effective_date: string; note: string }>
         });
@@ -371,6 +392,9 @@ export function StudentRecordPage() {
 
   const attendance = useMemo(() => summarizeAttendance(related.attendance), [related.attendance]);
   const scores = useMemo(() => summarizeScores(related.scores.map((row) => ({ score: row.score, maxScore: row.maxScore }))), [related.scores]);
+  const semesterGroups = useMemo(() => groupScoresBySemester(related.scores, years, subjects), [related.scores, years, subjects]);
+  const formatNilai = (value: number) =>
+    value.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
   const completeness = useMemo(
     () =>
       selected
@@ -552,10 +576,88 @@ export function StudentRecordPage() {
             )}
           </Card>
 
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bagian buku induk">
+            {(
+              [
+                ['data', 'Buku Induk (A–O)', BookOpenCheck],
+                ['nilai', 'Nilai per Semester', GraduationCap]
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={detailTab === id}
+                onClick={() => setDetailTab(id)}
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  detailTab === id
+                    ? 'bg-brand-600 text-white shadow-sm'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden /> {label}
+              </button>
+            ))}
+          </div>
+
           <ErrorBanner message={detailError} />
           {message && <p className="text-sm font-medium text-emerald-700">{message}</p>}
           {detailLoading ? (
             <LoadingState label="Memuat data buku induk…" />
+          ) : detailTab === 'nilai' ? (
+            <Card>
+              <h2 className="font-semibold text-slate-900">G. Nilai per semester</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Kumpulan nilai {selected.full_name} per tahun pelajaran dari menu Akademik. Keseluruhan:{' '}
+                {scores.count} penilaian · rata-rata {formatNilai(scores.average)} · tertinggi {formatNilai(scores.best)} ·
+                terendah {formatNilai(scores.worst)}.
+              </p>
+              {semesterGroups.length === 0 ? (
+                <EmptyState
+                  title="Belum ada nilai"
+                  description="Siswa ini belum memiliki penilaian. Nilai yang diinput guru di menu Akademik akan terkumpul di sini per semester."
+                />
+              ) : (
+                semesterGroups.map((group) => (
+                  <div key={group.yearId ?? 'tanpa-tahun'} className="mt-5">
+                    <h3 className="font-semibold text-slate-800">
+                      {group.yearLabel}
+                      {group.semester !== null ? ` · Semester ${group.semester}` : ''}
+                      <span className="ml-2 text-sm font-normal text-slate-500">
+                        rata-rata {formatNilai(group.average)} dari {group.count} penilaian
+                      </span>
+                    </h3>
+                    <div className="mt-2 overflow-x-auto">
+                      <table className="w-full min-w-[560px] text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <th className="py-2 pr-3">Mata pelajaran</th>
+                            <th className="py-2 pr-3 text-right">Nilai rata-rata</th>
+                            <th className="py-2 pr-3 text-right">Penilaian</th>
+                            <th className="py-2">Rincian</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {group.subjects.map((s) => (
+                            <tr key={s.subjectName} className="border-b border-slate-100 align-top">
+                              <td className="py-2 pr-3 font-medium">{s.subjectName}</td>
+                              <td className="py-2 pr-3 text-right font-bold tabular-nums">{formatNilai(s.average)}</td>
+                              <td className="py-2 pr-3 text-right tabular-nums">{s.count}</td>
+                              <td className="py-2 text-xs text-slate-500">
+                                {s.assessments.map((a) => `${a.title}: ${a.score}/${a.maxScore}`).join(' · ')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))
+              )}
+              <p className="mt-4 text-xs text-slate-400">
+                Nilai per mata pelajaran adalah rata-rata ternormalisasi (skor ÷ skor maks × 100). Perubahan nilai dilakukan di menu Akademik.
+              </p>
+            </Card>
           ) : (
             <>
               <Card>
@@ -810,11 +912,9 @@ export function StudentRecordPage() {
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Mutasi</dt><dd className="font-medium">{related.mutations.length} tercatat</dd></div>
                   </dl>
                   {related.scores.length > 0 && (
-                    <ul className="mt-3 max-h-32 space-y-1 overflow-y-auto text-xs text-slate-600">
-                      {related.scores.map((row, index) => (
-                        <li key={index}>{row.title}: {row.score}/{row.maxScore}</li>
-                      ))}
-                    </ul>
+                    <Button variant="secondary" className="mt-3" onClick={() => setDetailTab('nilai')}>
+                      <GraduationCap className="h-4 w-4" aria-hidden /> Lihat nilai per semester
+                    </Button>
                   )}
                   {related.achievements.length > 0 && (
                     <ul className="mt-2 space-y-1 text-xs text-slate-600">
@@ -997,8 +1097,47 @@ export function StudentRecordPage() {
               </table>
 
               <h3 style={{ marginTop: '4mm', fontWeight: 700 }}>G–I. Nilai, Kehadiran, Prestasi</h3>
+              {semesterGroups.length > 0 ? (
+                <>
+                  <p style={{ fontSize: '10pt' }}>
+                    Nilai keseluruhan: {scores.count} penilaian, rata-rata {formatNilai(scores.average)}, tertinggi{' '}
+                    {formatNilai(scores.best)}, terendah {formatNilai(scores.worst)}.
+                  </p>
+                  {semesterGroups.map((group) => (
+                    <div key={group.yearId ?? 'tanpa-tahun'} style={{ marginTop: '2mm' }}>
+                      <p style={{ fontWeight: 700, fontSize: '10pt' }}>
+                        {group.yearLabel}
+                        {group.semester !== null ? ` — Semester ${group.semester}` : ''} (rata-rata {formatNilai(group.average)})
+                      </p>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9.5pt' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid #333', textAlign: 'left' }}>
+                            <th style={{ padding: '1mm' }}>Mata Pelajaran</th>
+                            <th style={{ padding: '1mm', textAlign: 'right' }}>Nilai Rata-rata</th>
+                            <th style={{ padding: '1mm', textAlign: 'right' }}>Penilaian</th>
+                            <th style={{ padding: '1mm' }}>Rincian</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {group.subjects.map((s) => (
+                            <tr key={s.subjectName} style={{ borderBottom: '1px solid #eee' }}>
+                              <td style={{ padding: '1mm' }}>{s.subjectName}</td>
+                              <td style={{ padding: '1mm', textAlign: 'right' }}>{formatNilai(s.average)}</td>
+                              <td style={{ padding: '1mm', textAlign: 'right' }}>{s.count}</td>
+                              <td style={{ padding: '1mm' }}>
+                                {s.assessments.map((a) => `${a.title}: ${a.score}/${a.maxScore}`).join(' · ')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <p style={{ fontSize: '10pt' }}>Nilai: belum ada catatan.</p>
+              )}
               <p style={{ fontSize: '10pt' }}>
-                Nilai: {scores.count} catatan, rata-rata {scores.average}, tertinggi {scores.best}, terendah {scores.worst}.<br />
                 Kehadiran: hadir {attendance.present}, telat {attendance.late}, sakit {attendance.sick}, izin {attendance.excused}, alpa {attendance.absent} ({attendance.attendanceRate}%).<br />
                 Prestasi: {related.achievements.map((row) => row.title).join('; ') || '-'}
               </p>
