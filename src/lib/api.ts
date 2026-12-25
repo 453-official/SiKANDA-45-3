@@ -43,8 +43,13 @@ import type {
   StudentGroupMemberRow,
   StudentGroupRow,
   Subject,
+  TeacherConstraint,
+  TeacherConstraintKind,
   TeacherSubject,
-  TeachingAssignment
+  TeachingAssignment,
+  TimeSlot,
+  TimeSlotKind,
+  TimetableEntry
 } from './types';
 
 async function unwrap<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -652,6 +657,158 @@ export async function saveTeacherSubjects(teacherId: string, subjectIds: string[
     .from('teacher_subjects')
     .insert(unique.map((subject_id) => ({ teacher_id: teacherId, subject_id })));
   if (insertError) throw new Error(errorMessage(insertError));
+}
+
+// ---------------------------------------------------------------------------
+// Kurikulum K2: slot waktu, isi jadwal, dan kendala guru
+// ---------------------------------------------------------------------------
+
+export async function getTimeSlots(): Promise<TimeSlot[]> {
+  return unwrap<TimeSlot[]>(
+    requireSupabase()
+      .from('time_slots')
+      .select('*')
+      .order('day_of_week', { ascending: true })
+      .order('period_number', { ascending: true })
+  );
+}
+
+export async function createTimeSlot(input: {
+  academic_year_id: string;
+  day_of_week: number;
+  period_number: number;
+  starts_at: string;
+  ends_at: string;
+  kind: TimeSlotKind;
+  label: string;
+}): Promise<TimeSlot> {
+  return unwrap<TimeSlot>(
+    requireSupabase()
+      .from('time_slots')
+      .insert({ ...input, label: input.label.trim() })
+      .select()
+      .single()
+  );
+}
+
+export async function updateTimeSlot(
+  id: string,
+  input: Partial<{ starts_at: string; ends_at: string; kind: TimeSlotKind; label: string; is_active: boolean }>
+): Promise<TimeSlot> {
+  return unwrap<TimeSlot>(
+    requireSupabase()
+      .from('time_slots')
+      .update(input.label !== undefined ? { ...input, label: input.label.trim() } : input)
+      .eq('id', id)
+      .select()
+      .single()
+  );
+}
+
+export async function deleteTimeSlot(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('time_slots').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+/** Sisipkan banyak slot sekaligus (template bawaan). */
+export async function insertTimeSlots(rows: Array<{
+  academic_year_id: string;
+  day_of_week: number;
+  period_number: number;
+  starts_at: string;
+  ends_at: string;
+  kind: TimeSlotKind;
+  label: string;
+}>): Promise<number> {
+  if (rows.length === 0) return 0;
+  const { error } = await requireSupabase().from('time_slots').insert(rows);
+  if (error) throw new Error(errorMessage(error));
+  return rows.length;
+}
+
+export async function getTimetableEntries(): Promise<TimetableEntry[]> {
+  return unwrap<TimetableEntry[]>(requireSupabase().from('timetable_entries').select('*'));
+}
+
+export async function createTimetableEntry(input: {
+  academic_year_id: string;
+  time_slot_id: string;
+  class_id: string;
+  subject_id: string;
+  teacher_id: string | null;
+  teaching_assignment_id: string | null;
+}): Promise<TimetableEntry> {
+  return unwrap<TimetableEntry>(
+    requireSupabase().from('timetable_entries').insert(input).select().single()
+  );
+}
+
+export async function updateTimetableEntry(
+  id: string,
+  input: {
+    subject_id: string;
+    teacher_id: string | null;
+    teaching_assignment_id: string | null;
+  }
+): Promise<TimetableEntry> {
+  return unwrap<TimetableEntry>(
+    requireSupabase().from('timetable_entries').update(input).eq('id', id).select().single()
+  );
+}
+
+export async function deleteTimetableEntry(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('timetable_entries').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteTimetableEntriesForYear(academicYearId: string): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('timetable_entries')
+    .delete()
+    .eq('academic_year_id', academicYearId);
+  if (error) throw new Error(errorMessage(error));
+}
+
+/** Sisipkan hasil generator sekaligus (satu tahun pelajaran). */
+export async function insertTimetableEntries(
+  academicYearId: string,
+  rows: Array<{
+    time_slot_id: string;
+    class_id: string;
+    subject_id: string;
+    teacher_id: string | null;
+    teaching_assignment_id: string | null;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const { error } = await requireSupabase()
+    .from('timetable_entries')
+    .insert(rows.map((row) => ({ ...row, academic_year_id: academicYearId })));
+  if (error) throw new Error(errorMessage(error));
+  return rows.length;
+}
+
+export async function getTeacherConstraints(): Promise<TeacherConstraint[]> {
+  return unwrap<TeacherConstraint[]>(
+    requireSupabase().from('teacher_timetable_constraints').select('*').order('created_at', { ascending: true })
+  );
+}
+
+export async function createTeacherConstraint(input: {
+  academic_year_id: string;
+  teacher_id: string;
+  day_of_week: number | null;
+  kind: TeacherConstraintKind;
+  value: number | null;
+}): Promise<TeacherConstraint> {
+  return unwrap<TeacherConstraint>(
+    requireSupabase().from('teacher_timetable_constraints').insert(input).select().single()
+  );
+}
+
+export async function deleteTeacherConstraint(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('teacher_timetable_constraints').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
 }
 
 /** Pindah kelas massal lewat RPC (hanya mengubah class_id siswa aktif). */

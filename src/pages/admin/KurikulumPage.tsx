@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
   GraduationCap,
   Pencil,
@@ -71,6 +72,7 @@ import {
   type TeacherLoadStatus
 } from '../../lib/curriculum';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
+import { TimetablePanel } from './TimetablePanel';
 import type {
   AcademicYear,
   ClassRow,
@@ -84,7 +86,7 @@ import type {
   TeachingAssignment
 } from '../../lib/types';
 
-type Tab = 'rombel' | 'jam';
+type Tab = 'rombel' | 'jam' | 'jadwal';
 type PrintTarget = 'rombel' | 'sk' | 'jtm' | null;
 
 interface EntryForm {
@@ -106,7 +108,8 @@ interface RombelForm {
 
 const TEACHING_TABS: Array<{ id: Tab; label: string; icon: typeof Users }> = [
   { id: 'rombel', label: 'Rombel', icon: Users },
-  { id: 'jam', label: 'Jam Mengajar', icon: BookOpen }
+  { id: 'jam', label: 'Jam Mengajar', icon: BookOpen },
+  { id: 'jadwal', label: 'Jadwal Pelajaran', icon: CalendarDays }
 ];
 
 const ROMBEL_STATUS_LABEL: Record<RombelStatus, string> = {
@@ -600,7 +603,7 @@ export function KurikulumPage() {
     <>
       <PageHeader
         title="Kurikulum"
-        subtitle="Rombel, struktur kurikulum, kewenangan mapel, dan beban jam mengajar guru."
+        subtitle="Rombel, struktur kurikulum, kewenangan mapel, beban jam mengajar guru, dan jadwal pelajaran."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="kurikulum-tahun">Tahun pelajaran</label>
@@ -791,6 +794,15 @@ export function KurikulumPage() {
             </div>
           )}
         </div>
+      ) : tab === 'jadwal' ? (
+        <TimetablePanel
+          yearId={yearId}
+          classes={allClasses}
+          subjects={subjects}
+          teachers={teachers}
+          assignments={allAssignments}
+          entries={allEntries}
+        />
       ) : (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

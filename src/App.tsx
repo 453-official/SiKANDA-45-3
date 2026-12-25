@@ -56,6 +56,7 @@ const ProfilePage = lazyPage(() => import('./pages/teacher/ProfilePage'), 'Profi
 const ScannerPage = lazyPage(() => import('./pages/teacher/ScannerPage'), 'ScannerPage');
 const ClassAttendancePage = lazyPage(() => import('./pages/teacher/ClassAttendancePage'), 'ClassAttendancePage');
 const SyncPage = lazyPage(() => import('./pages/teacher/SyncPage'), 'SyncPage');
+const JadwalSayaPage = lazyPage(() => import('./pages/teacher/JadwalSayaPage'), 'JadwalSayaPage');
 
 /**
  * Aplikasi selalu mengikuti orientasi sensor perangkat (rotasi otomatis HP).
@@ -151,6 +152,7 @@ export default function App() {
                 <Route path="scanner" element={<ScannerPage />} />
                 <Route path="presensi-kelas" element={<ClassAttendancePage />} />
                 <Route path="history" element={<HistoryPage />} />
+                <Route path="jadwal" element={<JadwalSayaPage />} />
                 <Route path="sync" element={<SyncPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>

@@ -53,6 +53,55 @@ export interface CurriculumEntry {
   updated_at: string;
 }
 
+export type TimeSlotKind = 'kbm' | 'upacara' | 'istirahat' | 'pembiasaan';
+
+/** Satu slot waktu dalam jadwal pelajaran mingguan (hari efektif sekolah). */
+export interface TimeSlot {
+  id: string;
+  academic_year_id: string;
+  /** 1 = Senin ... 6 = Sabtu, 7 = Minggu. */
+  day_of_week: number;
+  /** Urutan slot dalam sehari (termasuk slot non-KBM). */
+  period_number: number;
+  starts_at: string;
+  ends_at: string;
+  kind: TimeSlotKind;
+  label: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Satu sel jadwal: slot x kelas x mapel x guru. */
+export interface TimetableEntry {
+  id: string;
+  academic_year_id: string;
+  time_slot_id: string;
+  class_id: string;
+  subject_id: string;
+  teacher_id: string | null;
+  teaching_assignment_id: string | null;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TeacherConstraintKind = 'day_off' | 'not_before' | 'not_after' | 'max_periods_per_day';
+
+/** Kendala guru opsional untuk generator jadwal (hari libur / batas jam). */
+export interface TeacherConstraint {
+  id: string;
+  academic_year_id: string;
+  teacher_id: string;
+  /** Null = berlaku semua hari efektif. */
+  day_of_week: number | null;
+  kind: TeacherConstraintKind;
+  /** Jam ke- (not_before/not_after) atau jumlah maksimum JP per hari. */
+  value: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Kewenangan mengampu mapel per guru (untuk penjadwalan & pembagian tugas). */
 export interface TeacherSubject {
   teacher_id: string;
