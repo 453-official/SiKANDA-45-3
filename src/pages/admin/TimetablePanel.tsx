@@ -11,7 +11,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -687,12 +687,13 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
 
   return (
     <div className="space-y-4">
-      <StatStrip
+      <MiniSummaryCard
         items={[
-          { label: "Slot KBM per minggu", value: kbmSlotCount, hint: "Jam pelajaran yang dapat diisi" },
-          { label: "JP terjadwal", value: filledCount, hint: `Tahun ${yearName || '-'}` },
-          { label: "Rombel", value: yearClasses.length, hint: "Kelas pada tahun terpilih" },
-          { label: "Mapel kelas terpilih sesuai struktur", value: `${selectedClassProgress.filter((p) => p.status === 'pas').length}/${selectedClassProgress.length}`, hint: selectedClass ? `Kelas ${selectedClass.name}` : '-' },
+          { label: "Slot KBM", value: kbmSlotCount },
+          { label: "JP terjadwal", value: filledCount },
+          { label: "Bentrok", value: conflicts.length },
+          { label: "Rombel", value: yearClasses.length },
+          { label: "Mapel sesuai struktur", value: `${selectedClassProgress.filter((p) => p.status === 'pas').length}/${selectedClassProgress.length}` },
         ]}
       />
 

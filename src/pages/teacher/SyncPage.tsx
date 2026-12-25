@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, ErrorBanner, InfoBanner, LoadingState, PageHeader, StatStrip } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBanner, InfoBanner, LoadingState, PageHeader, MiniSummaryCard } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
@@ -87,7 +87,9 @@ export function SyncPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-5">
-          <StatStrip
+          <MiniSummaryCard
+            to="/teacher"
+            linkLabel="Buka Beranda"
             items={[
               { label: "Koneksi", value: online ? 'Online' : 'Offline' },
               { label: "Antrean", value: data.length },

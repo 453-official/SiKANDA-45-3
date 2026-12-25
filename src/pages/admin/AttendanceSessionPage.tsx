@@ -10,7 +10,7 @@ import {
   LoadingState,
   PageHeader,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput
 } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
@@ -227,10 +227,10 @@ export function AttendanceSessionPage({ sessionType }: { sessionType: SessionTyp
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-5">
-          <StatStrip
+          <MiniSummaryCard
             items={[
-              { label: "Jadwal sesi ini", value: relevantSchedules.length },
-              { label: "Catatan terekam", value: data.records.length },
+              { label: "Jadwal sesi", value: relevantSchedules.length },
+              { label: "Terekam", value: data.records.length },
               { label: "Terlambat", value: data.records.filter((item) => item.status === 'late').length },
             ]}
           />

@@ -11,7 +11,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput
 } from './ui';
 import {
@@ -231,12 +231,11 @@ export function ActivityBudgetPanel({
         </div>
       </div>
 
-        <StatStrip
+        <MiniSummaryCard
           items={[
             { label: "Rencana", value: formatRupiah(summary.planned) },
             { label: "Realisasi", value: formatRupiah(summary.realized) },
             { label: "Sisa anggaran", value: formatRupiah(summary.remaining) },
-            { label: "Item kebutuhan", value: summary.itemCount },
           ]}
         />
 

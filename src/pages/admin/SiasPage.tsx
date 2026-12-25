@@ -12,7 +12,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -26,7 +26,6 @@ import {
   EMPLOYMENT_LABELS,
   MUTATION_LABELS,
   TARGET_LABELS,
-  upcomingAgenda,
   mutationStudentActive,
   nextLetterNumber,
   type EmploymentStatus,
@@ -440,7 +439,6 @@ export function SiasPage() {
   // ---------- Ringkasan ----------
   const year = todayInJakarta().slice(0, 4);
   const activeStudents = (data?.students ?? []).filter((s) => s.is_active).length;
-  const inactiveStudents = (data?.students ?? []).length - activeStudents;
   const mutationsThisYear = (data?.mutations ?? []).filter((m) => m.effective_date.startsWith(year)).length;
   const lettersThisMonth = (data?.letters ?? []).filter((l) => l.letter_date.startsWith(todayInJakarta().slice(0, 7))).length;
   const staffActive = (data?.staff ?? []).filter((s) => s.employment_status === 'aktif').length;
@@ -491,15 +489,12 @@ export function SiasPage() {
 
           {tab === 'ringkasan' && (
             <div className="space-y-4">
-              <StatStrip
+              <MiniSummaryCard
                 items={[
-                  { label: "Siswa aktif", value: activeStudents, hint: `${inactiveStudents} nonaktif/alumni` },
-                  { label: "Mutasi tahun ini", value: mutationsThisYear, hint: year },
+                  { label: "Siswa aktif", value: activeStudents },
+                  { label: "Mutasi tahun ini", value: mutationsThisYear },
                   { label: "Surat bulan ini", value: lettersThisMonth },
-                  { label: "Staf aktif", value: staffActive, hint: `${data.staff.length} tercatat` },
-                  { label: "Inventaris", value: data.assets.reduce((total, asset) => total + asset.quantity,0), hint: `${data.assets.length} jenis aset` },
-                  { label: "Agenda mendatang", value: upcomingAgenda(data.agenda, todayInJakarta()).length },
-                  { label: "Pengumuman aktif", value: data.announcements.filter((item) => item.is_active).length, hint: `${data.announcements.length} total` },
+                  { label: "Staf aktif", value: staffActive },
                 ]}
               />
               <Card>

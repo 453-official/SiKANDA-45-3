@@ -8,7 +8,7 @@ import {
   Field,
   LoadingState,
   SelectInput,
-  StatStrip
+  MiniSummaryCard
 } from './ui';
 import { useAsyncData } from '../hooks/useAsyncData';
 import {
@@ -247,12 +247,11 @@ export function ActivityRecapPanel({ initialActivityId = '' }: { initialActivity
         />
       ) : (
         <div className="mt-4 space-y-5">
-          <StatStrip
+          <MiniSummaryCard
             items={[
               { label: "Total peserta", value: recap.totalParticipants },
               { label: "Tanggal tercatat", value: recap.dates.length },
-              { label: "Sel terisi", value: `${recap.filledCells}/${recap.expectedCells}`, hint: recap.expectedCells > 0 ? `${Math.round((recap.filledCells / recap.expectedCells) * 1000) / 10}% dari target peserta × tanggal` : undefined },
-              { label: "Belum dicatat", value: recap.expectedCells - recap.filledCells },
+              { label: "Sel terisi", value: `${recap.filledCells}/${recap.expectedCells}` },
             ]}
           />
 

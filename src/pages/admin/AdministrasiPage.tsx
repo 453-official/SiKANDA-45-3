@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, CalendarDays, ChevronRight, Clock3, FileText, Palette, Scale } from 'lucide-react';
-import { Badge, LoadingState, PageHeader, StatStrip } from '../../components/ui';
+import { Badge, LoadingState, PageHeader, MiniSummaryCard } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { canAccessAdminPath, type AccessSubject } from '../../lib/access';
@@ -80,7 +80,6 @@ export function AdministrasiPage() {
     .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''))
     .slice(0, 5);
   const drafts = documents.filter((doc) => doc.status === 'draft');
-  const issued = documents.filter((doc) => doc.status === 'issued');
   const submitted = documents.filter((doc) => workflowStatusOf(doc) === 'submitted');
   const needsAction = submitted.length + drafts.length;
 
@@ -94,18 +93,18 @@ export function AdministrasiPage() {
       {(canActivities || canDocs) && (
         <div className="mb-5 space-y-2">
           {canActivities && (
-            <StatStrip
+            <MiniSummaryCard
               items={[
-                { label: "Kegiatan aktif", value: activeActivities.length, hint: `${activities.length} kegiatan tercatat` },
+                { label: "Kegiatan aktif", value: activeActivities.length },
                 { label: "Kegiatan mendatang", value: upcomingActivities.length },
               ]}
             />
           )}
           {canDocs && (
-            <StatStrip
+            <MiniSummaryCard
               items={[
-                { label: "Dokumen draft", value: drafts.length },
-                { label: "Menunggu pemeriksaan", value: submitted.length, hint: `${issued.length} dokumen terbit` },
+                { label: "Draft", value: drafts.length },
+                { label: "Menunggu pemeriksaan", value: submitted.length },
                 { label: "Template aktif", value: templates.filter((tpl) => tpl.is_active).length },
               ]}
             />

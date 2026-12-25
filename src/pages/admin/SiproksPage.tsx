@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -388,12 +388,12 @@ export function SiproksPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-4">
-          <StatStrip
+          <MiniSummaryCard
             items={[
-              { label: "Total program", value: programs.length, hint: `${running.length} berjalan/tertunda` },
+              { label: "Total program", value: programs.length },
               { label: "Progres rata-rata", value: `${averageProgress(programs)}%` },
               { label: "Anggaran rencana", value: formatRupiah(summary.planned) },
-              { label: "Serapan anggaran", value: `${summary.percent}%`, hint: formatRupiah(summary.realized) },
+              { label: "Serapan anggaran", value: `${summary.percent}%` },
             ]}
           />
 

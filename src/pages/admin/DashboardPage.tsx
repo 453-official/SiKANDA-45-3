@@ -2,13 +2,113 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, EyeOff, QrCode, RefreshCw } from 'lucide-react';
 import { AsyncContent, Card, EmptyState, PageHeader, StatCard, Badge } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { countRows, getAcademicYears, getClasses, getExamSchedules, getExams, getQrCodes, getRecords, getStudents, getSubjects, getTeachers } from '../../lib/api';
+import { useAuth } from '../../hooks/useAuth';
+import { canAccessAdminPath } from '../../lib/access';
+import {
+  countRows,
+  getAcademicYears,
+  getActivities,
+  getClasses,
+  getCurriculumEntries,
+  getDocCategories,
+  getDocTemplates,
+  getExamSchedules,
+  getExams,
+  getQrCodes,
+  getRecords,
+  getSiasDocuments,
+  getStudents,
+  getSubjects,
+  getTeacherConstraints,
+  getTeachers,
+  getTeachingAssignments,
+  getTimeSlots,
+  getTimetableEntries
+} from '../../lib/api';
+import { computeTeacherLoads } from '../../lib/curriculum';
+import { requireSupabase } from '../../lib/supabase';
+import { averageProgress, budgetSummary, formatRupiah, type ProgramStatus } from '../../lib/siproks';
+import { upcomingAgenda, type SiasAgenda } from '../../lib/sias';
+import { workflowStatusOf } from '../../lib/siasWorkflow';
+import { buildTimetableRequirements, detectTimetableConflicts, isKbmSlot } from '../../lib/timetable';
 import type { ExamSchedule } from '../../lib/types';
 import { formatDisplayDate, formatTimeJakarta, todayInJakarta } from '../../lib/time';
 import { sessionLabel, statusLabel } from '../../lib/validation';
 
+interface SiproksLike {
+  budget_planned: number;
+  budget_realized: number;
+  progress: number;
+  status: ProgramStatus;
+}
+
+/** Ringkasan per modul untuk kartu dashboard (gagal muat = bagian disembunyikan). */
+async function fetchSiproksPrograms(): Promise<SiproksLike[]> {
+  const { data, error } = await requireSupabase().from('siproks_programs').select('*');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SiproksLike[];
+}
+
+async function fetchSiasSummary(today: string) {
+  const client = requireSupabase();
+  const [mutations, letters, staff, assets, agenda, announcements] = await Promise.all([
+    client.from('student_mutations').select('effective_date'),
+    client.from('sias_letters').select('letter_date'),
+    client.from('sias_staff').select('employment_status'),
+    client.from('sias_assets').select('quantity'),
+    client.from('sias_agenda').select('*').order('starts_on', { ascending: false }),
+    client.from('sias_announcements').select('is_active')
+  ]);
+  if (mutations.error || letters.error || staff.error || assets.error || agenda.error || announcements.error) {
+    throw new Error('Sebagian data SIAS tidak dapat dimuat');
+  }
+  const year = today.slice(0, 4);
+  const month = today.slice(0, 7);
+  const mutationRows = mutations.data ?? [];
+  const letterRows = letters.data ?? [];
+  const staffRows = staff.data ?? [];
+  const assetRows = assets.data ?? [];
+  const announcementRows = announcements.data ?? [];
+  return {
+    mutationsThisYear: mutationRows.filter((m) => String(m.effective_date ?? '').startsWith(year)).length,
+    lettersThisMonth: letterRows.filter((l) => String(l.letter_date ?? '').startsWith(month)).length,
+    staffActive: staffRows.filter((s) => s.employment_status === 'aktif').length,
+    staffTotal: staffRows.length,
+    inventoryQty: assetRows.reduce((total, a) => total + (Number(a.quantity) || 0), 0),
+    inventoryKinds: assetRows.length,
+    upcomingAgenda: upcomingAgenda((agenda.data ?? []) as SiasAgenda[], today, 10000).length,
+    activeAnnouncements: announcementRows.filter((a) => a.is_active).length
+  };
+}
+
+function DashboardSection({
+  title,
+  to,
+  linkLabel,
+  children
+}: {
+  title: string;
+  to: string;
+  linkLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-heading text-base font-bold text-slate-900">{title}</h2>
+        <Link to={to} className="text-sm font-semibold text-brand-700 hover:underline">
+          {linkLabel}
+        </Link>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const today = todayInJakarta();
+  const { profile } = useAuth();
+  const canSee = (path: string) => !profile || canAccessAdminPath(profile, path);
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [students, teachers, classCount, years, todayRecords, codes, classes, exams, subjects] = await Promise.all([
       getStudents(),
@@ -36,11 +136,130 @@ export function DashboardPage() {
         subjectName: subjects.find((x) => x.id === s.subject_id)?.name ?? '-',
         className: classes.find((x) => x.id === s.class_id)?.name ?? '-'
       }));
+    // Ringkasan modul lain: kegagalan satu sumber hanya menyembunyikan bagiannya.
+    const settled = await Promise.allSettled([
+      getTeachingAssignments(),
+      getCurriculumEntries(),
+      getTimeSlots(),
+      getTimetableEntries(),
+      getTeacherConstraints(),
+      getSiasDocuments(),
+      getDocCategories(),
+      getActivities(),
+      getDocTemplates(),
+      fetchSiproksPrograms(),
+      fetchSiasSummary(today)
+    ]);
+    const ok = <T,>(index: number): T | null => {
+      const r = settled[index];
+      return r.status === 'fulfilled' ? (r.value as T) : null;
+    };
+    const assignments = ok<Awaited<ReturnType<typeof getTeachingAssignments>>>(0);
+    const curriculumEntries = ok<Awaited<ReturnType<typeof getCurriculumEntries>>>(1);
+    const timeSlots = ok<Awaited<ReturnType<typeof getTimeSlots>>>(2);
+    const timetableEntries = ok<Awaited<ReturnType<typeof getTimetableEntries>>>(3);
+    const teacherConstraints = ok<Awaited<ReturnType<typeof getTeacherConstraints>>>(4);
+    const siasDocuments = ok<Awaited<ReturnType<typeof getSiasDocuments>>>(5);
+    const docCategories = ok<Awaited<ReturnType<typeof getDocCategories>>>(6);
+    const activities = ok<Awaited<ReturnType<typeof getActivities>>>(7);
+    const docTemplates = ok<Awaited<ReturnType<typeof getDocTemplates>>>(8);
+    const siproksPrograms = ok<SiproksLike[]>(9);
+    const siasSummary = ok<Awaited<ReturnType<typeof fetchSiasSummary>>>(10);
+
+    const activeYearId = years.find((year) => year.is_active)?.id ?? years[0]?.id ?? '';
+    let kurikulumSummary: { rombel: number; kurang: number; lebih: number; missing: number } | null = null;
+    if (assignments && curriculumEntries && activeYearId) {
+      const loads = computeTeacherLoads({
+        teachers,
+        assignments: assignments.filter((a) => a.academic_year_id === activeYearId),
+        classes,
+        subjects,
+        entries: curriculumEntries.filter((e) => e.academic_year_id === activeYearId),
+        academicYearId: activeYearId
+      });
+      let kurang = 0;
+      let lebih = 0;
+      let missing = 0;
+      for (const load of loads) {
+        if (load.status === 'kurang') kurang += 1;
+        else if (load.status === 'lebih') lebih += 1;
+        missing += load.missingJpCount;
+      }
+      kurikulumSummary = {
+        rombel: classes.filter((c) => c.academic_year_id === activeYearId).length,
+        kurang,
+        lebih,
+        missing
+      };
+    }
+    let jadwalSummary: { kbm: number; terjadwal: number; bentrok: number } | null = null;
+    if (timeSlots && timetableEntries && assignments && curriculumEntries && activeYearId) {
+      const yearSlots = timeSlots.filter((s) => s.academic_year_id === activeYearId);
+      const yearEntries = timetableEntries.filter((e) => e.academic_year_id === activeYearId);
+      const requirements = buildTimetableRequirements({
+        assignments,
+        classes,
+        subjects,
+        entries: curriculumEntries,
+        academicYearId: activeYearId
+      });
+      const conflicts = detectTimetableConflicts(yearEntries, new Map(yearSlots.map((s) => [s.id, s])), {
+        requirements,
+        constraints: teacherConstraints ?? []
+      });
+      jadwalSummary = {
+        kbm: yearSlots.filter(isKbmSlot).length,
+        terjadwal: yearEntries.length,
+        bentrok: conflicts.length
+      };
+    }
+    let dokumenSummary: {
+      total: number;
+      draft: number;
+      submitted: number;
+      issued: number;
+      keluar: number;
+      templateAktif: number | null;
+    } | null = null;
+    if (siasDocuments && docCategories) {
+      const categoryById = new Map(docCategories.map((c) => [c.id, c]));
+      dokumenSummary = {
+        total: siasDocuments.length,
+        draft: siasDocuments.filter((d) => d.status === 'draft').length,
+        submitted: siasDocuments.filter((d) => workflowStatusOf(d) === 'submitted').length,
+        issued: siasDocuments.filter((d) => d.status === 'issued').length,
+        keluar: siasDocuments.filter((d) => categoryById.get(d.category_id)?.name === 'Surat Keluar').length,
+        templateAktif: docTemplates ? docTemplates.filter((tpl) => tpl.is_active).length : null
+      };
+    }
+    const kegiatanSummary = activities
+      ? {
+          aktif: activities.filter((item) => (item.start_date ?? '') <= today && (!item.end_date || item.end_date >= today))
+            .length,
+          mendatang: activities.filter((item) => (item.start_date ?? '') >= today).length,
+          total: activities.length
+        }
+      : null;
+    const siproksSummary = siproksPrograms
+      ? {
+          total: siproksPrograms.length,
+          berjalan: siproksPrograms.filter((item) => item.status === 'berjalan' || item.status === 'tertunda').length,
+          rataRata: averageProgress(siproksPrograms),
+          budget: budgetSummary(siproksPrograms)
+        }
+      : null;
+
     const activeStudents = students.filter((student) => student.is_active);
     const activeCodes = codes.filter((code) => code.is_active);
     const studentsWithActiveCode = new Set(activeCodes.map((code) => code.student_id));
     const staleLimit = Date.now() - 365 * 24 * 3600 * 1000;
     return {
+      kurikulumSummary,
+      jadwalSummary,
+      dokumenSummary,
+      kegiatanSummary,
+      siproksSummary,
+      siasSummary,
       upcomingExams,
       studentCount: activeStudents.length,
       teacherCount: teachers.filter((teacher) => teacher.is_active).length,
@@ -112,6 +331,75 @@ export function DashboardPage() {
               })}
             </div>
           </Card>
+
+          {(data.kurikulumSummary || data.jadwalSummary) && canSee('/admin/kurikulum') && (
+            <DashboardSection title="Kurikulum & Jadwal" to="/admin/kurikulum" linkLabel="Buka Kurikulum">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {data.kurikulumSummary && (
+                  <>
+                    <StatCard label="Rombel" value={data.kurikulumSummary.rombel} />
+                    <StatCard label="Guru <24 JP" value={data.kurikulumSummary.kurang} hint={data.kurikulumSummary.kurang > 0 ? 'Perlu ditambah jamnya' : 'Semua memenuhi'} />
+                    <StatCard label="Guru >40 JP" value={data.kurikulumSummary.lebih} hint={data.kurikulumSummary.lebih > 0 ? 'Perlu dikurangi' : 'Tidak ada'} />
+                    <StatCard label="Belum ber-JP" value={data.kurikulumSummary.missing} hint="Penugasan tanpa struktur JP" />
+                  </>
+                )}
+                {data.jadwalSummary && (
+                  <>
+                    <StatCard label="JP terjadwal" value={data.jadwalSummary.terjadwal} hint={`Slot KBM ${data.jadwalSummary.kbm}`} />
+                    <StatCard label="Jadwal bermasalah" value={data.jadwalSummary.bentrok} hint={data.jadwalSummary.bentrok > 0 ? 'Periksa di Kurikulum' : 'Tidak ada bentrok'} />
+                  </>
+                )}
+              </div>
+            </DashboardSection>
+          )}
+
+          {(data.dokumenSummary || data.kegiatanSummary) && (canSee('/admin/administrasi') || canSee('/admin/sias')) && (
+            <DashboardSection title="Administrasi, Dokumen & Kegiatan" to="/admin/administrasi" linkLabel="Buka Administrasi">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {data.kegiatanSummary && (
+                  <>
+                    <StatCard label="Kegiatan aktif" value={data.kegiatanSummary.aktif} hint={`${data.kegiatanSummary.total} kegiatan tercatat`} />
+                    <StatCard label="Kegiatan mendatang" value={data.kegiatanSummary.mendatang} />
+                  </>
+                )}
+                {data.dokumenSummary && (
+                  <>
+                    <StatCard label="Total dokumen" value={data.dokumenSummary.total} hint={`${data.dokumenSummary.keluar} surat keluar`} />
+                    <StatCard label="Draft" value={data.dokumenSummary.draft} />
+                    <StatCard label="Menunggu pemeriksaan" value={data.dokumenSummary.submitted} />
+                    <StatCard label="Diterbitkan" value={data.dokumenSummary.issued} />
+                    {data.dokumenSummary.templateAktif !== null && (
+                      <StatCard label="Template aktif" value={data.dokumenSummary.templateAktif} />
+                    )}
+                  </>
+                )}
+              </div>
+            </DashboardSection>
+          )}
+
+          {data.siasSummary && canSee('/admin/sias') && (
+            <DashboardSection title="SIAS" to="/admin/sias" linkLabel="Buka SIAS">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <StatCard label="Mutasi tahun ini" value={data.siasSummary.mutationsThisYear} hint={today.slice(0, 4)} />
+                <StatCard label="Surat bulan ini" value={data.siasSummary.lettersThisMonth} />
+                <StatCard label="Staf aktif" value={data.siasSummary.staffActive} hint={`${data.siasSummary.staffTotal} tercatat`} />
+                <StatCard label="Inventaris" value={data.siasSummary.inventoryQty} hint={`${data.siasSummary.inventoryKinds} jenis aset`} />
+                <StatCard label="Agenda mendatang" value={data.siasSummary.upcomingAgenda} />
+                <StatCard label="Pengumuman aktif" value={data.siasSummary.activeAnnouncements} />
+              </div>
+            </DashboardSection>
+          )}
+
+          {data.siproksSummary && canSee('/admin/siproks') && (
+            <DashboardSection title="SIPROKS" to="/admin/siproks" linkLabel="Buka SIPROKS">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard label="Total program" value={data.siproksSummary.total} hint={`${data.siproksSummary.berjalan} berjalan/tertunda`} />
+                <StatCard label="Progres rata-rata" value={`${data.siproksSummary.rataRata}%`} />
+                <StatCard label="Anggaran rencana" value={formatRupiah(data.siproksSummary.budget.planned)} />
+                <StatCard label="Serapan anggaran" value={`${data.siproksSummary.budget.percent}%`} hint={formatRupiah(data.siproksSummary.budget.realized)} />
+              </div>
+            </DashboardSection>
+          )}
 
                 <Card>
         <h2 className="font-semibold text-slate-900">Agenda Ujian Terdekat</h2>

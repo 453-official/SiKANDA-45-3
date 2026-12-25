@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -285,7 +285,7 @@ export function EducationCalendarPage() {
         }
       />
 
-        <StatStrip
+        <MiniSummaryCard
           items={[
             { label: "Total agenda", value: rows.length },
             { label: "Terbit", value: publishedCount },

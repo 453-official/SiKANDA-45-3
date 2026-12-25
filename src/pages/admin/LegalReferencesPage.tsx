@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -194,7 +194,7 @@ export function LegalReferencesPage() {
         }
       />
 
-        <StatStrip
+        <MiniSummaryCard
           items={[
             { label: "Total referensi", value: refs.length },
             { label: "Berlaku", value: refs.filter((ref) => ref.status === 'berlaku').length },

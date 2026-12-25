@@ -31,7 +31,7 @@ import {
   NumberField,
   PageHeader,
   SelectInput,
-  StatStrip,
+  MiniSummaryCard,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -1381,11 +1381,6 @@ export function SiasDocumentsPage() {
   const liveSnapshot = selectedTemplate ? currentSnapshot(editingDocId ? (documents.find((d) => d.id === editingDocId)?.letter_number ?? null) : null) : null;
   const issuedCount = documents.filter((d) => d.status === 'issued').length;
   const draftCount = documents.filter((d) => d.status === 'draft').length;
-  const skCount = documents.filter((d) => (categoryById.get(d.category_id)?.code ?? '').toUpperCase().startsWith('SK')).length;
-  const stCount = documents.filter((d) => {
-    const code = (categoryById.get(d.category_id)?.code ?? '').toUpperCase();
-    return code.startsWith('ST') || code === 'SPD';
-  }).length;
   const keluarCount = documents.filter((d) => categoryById.get(d.category_id)?.name === 'Surat Keluar').length;
 
   return (
@@ -1443,14 +1438,12 @@ export function SiasDocumentsPage() {
 
           {tab === 'dashboard' && (
             <div className="space-y-4">
-              <StatStrip
+              <MiniSummaryCard
                 items={[
                   { label: "Total dokumen", value: documents.length },
                   { label: "Surat keluar", value: keluarCount },
-                  { label: "SK", value: skCount },
-                  { label: "Surat tugas", value: stCount },
                   { label: "Draft", value: draftCount },
-                  { label: "Diterbitkan", value: issuedCount, hint: `${documents.filter((d) => d.status === 'cancelled').length} dibatalkan` },
+                  { label: "Diterbitkan", value: issuedCount },
                 ]}
               />
               <div className="grid gap-4 lg:grid-cols-2">
