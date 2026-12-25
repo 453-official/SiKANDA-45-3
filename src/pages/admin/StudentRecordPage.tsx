@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, BookOpenCheck, GraduationCap, Printer, Save, Search } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -185,6 +186,7 @@ const EXTRA_TABLES: ExtraTable[] = [
 export function StudentRecordPage() {
   const { profile } = useAuth();
   const { settings, logoUrl } = useSchoolSettings();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -205,7 +207,6 @@ export function StudentRecordPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [detailTab, setDetailTab] = useState<'data' | 'nilai'>('data');
   const [printOpen, setPrintOpen] = useState(false);
   const [printRecap, setPrintRecap] = useState(false);
   const [activeYearId, setActiveYearId] = useState('');
@@ -237,10 +238,6 @@ export function StudentRecordPage() {
   useEffect(() => {
     if (!activeYearId && activeYear) setActiveYearId(activeYear.id);
   }, [activeYear, activeYearId]);
-
-  useEffect(() => {
-    setDetailTab('data');
-  }, [selectedId]);
 
   // Lembar cetak hanya tampil di media cetak; panggil dialog cetak setelah siap.
   useEffect(() => {
@@ -576,89 +573,11 @@ export function StudentRecordPage() {
             )}
           </Card>
 
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bagian buku induk">
-            {(
-              [
-                ['data', 'Buku Induk (A–O)', BookOpenCheck],
-                ['nilai', 'Nilai per Semester', GraduationCap]
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={detailTab === id}
-                onClick={() => setDetailTab(id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
-                  detailTab === id
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden /> {label}
-              </button>
-            ))}
-          </div>
-
           <ErrorBanner message={detailError} />
           {message && <p className="text-sm font-medium text-emerald-700">{message}</p>}
           {detailLoading ? (
             <LoadingState label="Memuat data buku induk…" />
-          ) : detailTab === 'nilai' ? (
-            <Card>
-              <h2 className="font-semibold text-slate-900">G. Nilai per semester</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Kumpulan nilai {selected.full_name} per tahun pelajaran dari menu Akademik. Keseluruhan:{' '}
-                {scores.count} penilaian · rata-rata {formatNilai(scores.average)} · tertinggi {formatNilai(scores.best)} ·
-                terendah {formatNilai(scores.worst)}.
-              </p>
-              {semesterGroups.length === 0 ? (
-                <EmptyState
-                  title="Belum ada nilai"
-                  description="Siswa ini belum memiliki penilaian. Nilai yang diinput guru di menu Akademik akan terkumpul di sini per semester."
-                />
-              ) : (
-                semesterGroups.map((group) => (
-                  <div key={group.yearId ?? 'tanpa-tahun'} className="mt-5">
-                    <h3 className="font-semibold text-slate-800">
-                      {group.yearLabel}
-                      {group.semester !== null ? ` · Semester ${group.semester}` : ''}
-                      <span className="ml-2 text-sm font-normal text-slate-500">
-                        rata-rata {formatNilai(group.average)} dari {group.count} penilaian
-                      </span>
-                    </h3>
-                    <div className="mt-2 overflow-x-auto">
-                      <table className="w-full min-w-[560px] text-left text-sm">
-                        <thead>
-                          <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                            <th className="py-2 pr-3">Mata pelajaran</th>
-                            <th className="py-2 pr-3 text-right">Nilai rata-rata</th>
-                            <th className="py-2 pr-3 text-right">Penilaian</th>
-                            <th className="py-2">Rincian</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {group.subjects.map((s) => (
-                            <tr key={s.subjectName} className="border-b border-slate-100 align-top">
-                              <td className="py-2 pr-3 font-medium">{s.subjectName}</td>
-                              <td className="py-2 pr-3 text-right font-bold tabular-nums">{formatNilai(s.average)}</td>
-                              <td className="py-2 pr-3 text-right tabular-nums">{s.count}</td>
-                              <td className="py-2 text-xs text-slate-500">
-                                {s.assessments.map((a) => `${a.title}: ${a.score}/${a.maxScore}`).join(' · ')}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ))
-              )}
-              <p className="mt-4 text-xs text-slate-400">
-                Nilai per mata pelajaran adalah rata-rata ternormalisasi (skor ÷ skor maks × 100). Perubahan nilai dilakukan di menu Akademik.
-              </p>
-            </Card>
-          ) : (
+                   ) : (
             <>
               <Card>
                 <FormSection title="A. Identitas peserta didik" description="Data pokok siswa; NIS/NISN/kelas diatur di Data Siswa.">
@@ -912,7 +831,7 @@ export function StudentRecordPage() {
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Mutasi</dt><dd className="font-medium">{related.mutations.length} tercatat</dd></div>
                   </dl>
                   {related.scores.length > 0 && (
-                    <Button variant="secondary" className="mt-3" onClick={() => setDetailTab('nilai')}>
+                    <Button variant="secondary" className="mt-3" onClick={() => navigate(`/admin/sias/buku-induk/nilai?siswa=${selected.id}`)}>
                       <GraduationCap className="h-4 w-4" aria-hidden /> Lihat nilai per semester
                     </Button>
                   )}
