@@ -4,9 +4,14 @@ import {
   defaultSlotTemplate,
   detectTimetableConflicts,
   generateTimetable,
+  isMorningPreferredSubjectName,
+  isPjokSubjectName,
   jpProgress,
+  parseTimetableImportRows,
   planDefaultSlots,
   slotLabel,
+  timetableJpRows,
+  timetableLongRows,
   validatePlacement,
   validateTeacherConstraint,
   validateTimeSlot,
@@ -340,5 +345,160 @@ describe('slot bawaan & validasi formulir', () => {
     expect(validateTeacherConstraint({ kind: 'day_off', day_of_week: null, value: null })).not.toBeNull();
     expect(validateTeacherConstraint({ kind: 'not_before', day_of_week: null, value: 0 })).not.toBeNull();
     expect(validateTeacherConstraint({ kind: 'max_periods_per_day', day_of_week: 2, value: 4 })).toBeNull();
+  });
+});
+
+describe('aturan jam per mata pelajaran', () => {
+  it('mengenali PJOK dan mapel pagi (IPA/Matematika)', () => {
+    expect(isPjokSubjectName('PJOK')).toBe(true);
+    expect(isPjokSubjectName('Pendidikan Jasmani dan Olahraga')).toBe(true);
+    expect(isPjokSubjectName('Matematika')).toBe(false);
+    expect(isMorningPreferredSubjectName('IPA')).toBe(true);
+    expect(isMorningPreferredSubjectName('Matematika')).toBe(true);
+    expect(isMorningPreferredSubjectName('Bahasa Indonesia')).toBe(false);
+  });
+
+  it('generator tidak pernah menempatkan PJOK sesudah jam ke-4', () => {
+    seq = 0;
+    const slots: TimeSlot[] = [];
+    for (const day of [1, 2, 3]) {
+      for (let per = 1; per <= 6; per += 1) {
+        slots.push(slot({ day_of_week: day, period_number: per }));
+      }
+    }
+    const pjokNames = {
+      className: (id: string) => id,
+      subjectName: (id: string) => (id === 'pjok' ? 'PJOK' : 'Pendidikan Agama'),
+      teacherName: () => 'Guru'
+    };
+    const reqs: TimetableRequirement[] = [
+      {
+        assignment: assignment({ subject_id: 'pjok', class_id: 'c7a', teacher_id: 'g-budi' }),
+        classId: 'c7a',
+        subjectId: 'pjok',
+        teacherId: 'g-budi',
+        requiredJp: 2
+      }
+    ];
+    const result = generateTimetable({ slots, requirements: reqs, constraints: [], names: pjokNames, seed: 5 });
+    expect(result.complete).toBe(true);
+    const slotsById = new Map(slots.map((s) => [s.id, s]));
+    for (const e of result.entries) {
+      expect((slotsById.get(e.time_slot_id) as TimeSlot).period_number).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('editor manual menolak PJOK sesudah jam ke-4 dan detektor menandainya', () => {
+    seq = 0;
+    const late = slot({ day_of_week: 1, period_number: 6 });
+    const slotsById = new Map([[late.id, late]]);
+    const pjokNames = {
+      className: (id: string) => id,
+      subjectName: (id: string) => (id === 'pjok' ? 'PJOK' : id),
+      teacherName: () => 'Guru'
+    };
+    expect(
+      validatePlacement(
+        { time_slot_id: late.id, class_id: 'c7a', subject_id: 'pjok', teacher_id: 'g-budi' },
+        [],
+        { slot: late, slotsById, requirements: [], constraints: [], names: pjokNames }
+      )
+    ).toContain('PJOK hanya boleh');
+    const msgs = detectTimetableConflicts(
+      [entryRow({ time_slot_id: late.id, class_id: 'c7a', subject_id: 'pjok', teacher_id: 'g-budi' })],
+      slotsById,
+      { names: pjokNames }
+    );
+    expect(msgs.some((m) => m.includes('PJOK hanya boleh'))).toBe(true);
+  });
+
+  it('prioritas pagi yang tidak terpenuhi dilaporkan sebagai peringatan generator', () => {
+    seq = 0;
+    const slots: TimeSlot[] = [];
+    for (let per = 1; per <= 6; per += 1) {
+      slots.push(slot({ day_of_week: 1, period_number: per }));
+    }
+    const reqs: TimetableRequirement[] = [
+      {
+        assignment: assignment({ subject_id: 'ipa', class_id: 'c8a', teacher_id: 'g-budi' }),
+        classId: 'c8a',
+        subjectId: 'ipa',
+        teacherId: 'g-budi',
+        requiredJp: 2
+      }
+    ];
+    const result = generateTimetable({
+      slots,
+      requirements: reqs,
+      constraints: [constraint({ teacher_id: 'g-budi', kind: 'not_before', value: 5 })],
+      names,
+      seed: 2
+    });
+    expect(result.entries).toHaveLength(2);
+    expect(result.warnings.some((w) => w.includes('prioritas pagi'))).toBe(true);
+  });
+});
+
+describe('excel: ekspor baris dan impor jadwal', () => {
+  it('timetableLongRows dan timetableJpRows berbentuk tabel siap sheet', () => {
+    const { slots, requirements } = smallSchool();
+    const rows = [entryRow({ time_slot_id: slots[0].id, class_id: 'c7a', subject_id: 'mtk', teacher_id: 'g-putri' })];
+    const long = timetableLongRows({ slots, entries: rows, names });
+    expect(long[0]).toContain('Mata Pelajaran');
+    expect(long).toHaveLength(2);
+    expect(long[1][5]).toBe('7A');
+    expect(long[1][6]).toBe('Matematika');
+    const jp = timetableJpRows(requirements, rows, names);
+    expect(jp[0]).toContain('JP Struktur');
+    expect(jp.length).toBe(requirements.length + 1);
+  });
+
+  it('impor menerima baris aman dan menolak baris bentrok/tidak dikenal dengan nomor baris', () => {
+    const { slots, requirements } = smallSchool();
+    const existing = [
+      entryRow({ time_slot_id: slots[0].id, class_id: 'c7a', subject_id: 'mtk', teacher_id: 'g-putri' })
+    ];
+    const teachers = [
+      { id: 'g-putri', full_name: 'Putri Ayu' },
+      { id: 'g-budi', full_name: 'Budi Santoso' }
+    ];
+    const raw: unknown[][] = [
+      ['Hari', 'Jam ke-', 'Kelas', 'Mata Pelajaran', 'Guru'],
+      ['Selasa', 3, '7A', 'Bahasa Indonesia', 'Budi Santoso'],
+      ['Senin', 1, '7A', 'Bahasa Indonesia', 'Budi Santoso'],
+      ['Rabu', 2, '9Z', 'Matematika', 'Putri Ayu'],
+      ['Rabu', 2, '7B', 'PJOKX', '']
+    ];
+    const result = parseTimetableImportRows(raw, {
+      slots,
+      entries: existing,
+      requirements,
+      constraints: [],
+      classes: classes.map((c) => ({ id: c.id, name: c.name })),
+      subjects,
+      teachers,
+      names
+    });
+    expect(result.planned).toHaveLength(1);
+    expect(result.planned[0].teacher_id).toBe('g-budi');
+    expect(result.errors).toHaveLength(3);
+    expect(result.errors[0]).toContain('Baris 3');
+    expect(result.errors.join(' ')).toContain('tidak ditemukan');
+  });
+
+  it('impor tanpa baris judul ditolak dengan penjelasan', () => {
+    const { slots, requirements } = smallSchool();
+    const result = parseTimetableImportRows([['Senin', '1', '7A', 'Matematika']], {
+      slots,
+      entries: [],
+      requirements,
+      constraints: [],
+      classes: classes.map((c) => ({ id: c.id, name: c.name })),
+      subjects,
+      teachers: [],
+      names
+    });
+    expect(result.planned).toHaveLength(0);
+    expect(result.errors[0]).toContain('Baris judul tidak ditemukan');
   });
 });

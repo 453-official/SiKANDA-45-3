@@ -72,6 +72,7 @@ import {
   type TeacherLoadStatus
 } from '../../lib/curriculum';
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
+import { splitPostalCode } from '../../lib/siasDocuments';
 import { TimetablePanel } from './TimetablePanel';
 import type {
   AcademicYear,
@@ -157,19 +158,30 @@ function PrintLetterhead({
   settings: SchoolSettings | null;
   logoUrl: string | null;
 }) {
+  const kopAddress = splitPostalCode(settings?.address ?? '');
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '5mm', borderBottom: '2px double #111', paddingBottom: '2mm' }}>
-      {logoUrl && <img src={logoUrl} alt="" style={{ width: '20mm', height: 'auto', objectFit: 'contain' }} />}
+      {logoUrl && <img src={logoUrl} alt="" style={{ width: '22mm', height: 'auto', objectFit: 'contain' }} />}
       <div style={{ flex: 1, textAlign: 'center', lineHeight: 1.3 }}>
         <p style={{ fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: '9pt' }}>Sekolah Menengah Pertama</p>
-        <p style={{ fontWeight: 800, fontSize: '15pt', textTransform: 'uppercase' }}>{settings?.school_name}</p>
-        <p style={{ fontSize: '8.5pt' }}>{settings?.address}</p>
-        <p style={{ fontSize: '8.5pt' }}>
-          {settings?.phone ? `Telp : ${settings.phone}` : ''} {settings?.email ? ` · Email : ${settings.email}` : ''}
-        </p>
-        <p style={{ fontSize: '8.5pt' }}>{settings?.website ? `Website : ${settings.website}` : ''}</p>
+        <p style={{ fontWeight: 800, fontSize: '15pt', textTransform: 'uppercase', lineHeight: 1.2 }}>{settings?.school_name}</p>
+        {kopAddress.mainAddress && <p style={{ fontSize: '8pt', lineHeight: 1.35 }}>Alamat : {kopAddress.mainAddress}</p>}
+        {(kopAddress.postalCode || settings?.phone) && (
+          <p style={{ fontSize: '8pt', lineHeight: 1.35 }}>
+            {kopAddress.postalCode ? `Kode Pos ${kopAddress.postalCode}` : ''}
+            {kopAddress.postalCode && settings?.phone ? '. ' : ''}
+            {settings?.phone ? `Telp : ${settings.phone}` : ''}
+          </p>
+        )}
+        {(settings?.email || settings?.website) && (
+          <p style={{ fontSize: '8pt', lineHeight: 1.35 }}>
+            {settings?.email ? `Email : ${settings.email}` : ''}
+            {settings?.email && settings?.website ? '   ' : ''}
+            {settings?.website ? `Website : ${settings.website}` : ''}
+          </p>
+        )}
       </div>
-      {logoUrl && <div style={{ width: '20mm' }} aria-hidden />}
+      {logoUrl && <div style={{ width: '22mm' }} aria-hidden />}
     </div>
   );
 }

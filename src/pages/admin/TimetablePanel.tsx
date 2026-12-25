@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, CalendarDays, Clock3, Printer, Sparkles, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Clock3, Download, Pencil, Printer, Sparkles, Trash2, Upload, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -31,6 +31,7 @@ import {
   getTimetableEntries,
   insertTimeSlots,
   insertTimetableEntries,
+  updateTimeSlot,
   updateTimetableEntry
 } from '../../lib/api';
 import {
@@ -44,16 +45,19 @@ import {
   groupSlotsByDay,
   isKbmSlot,
   jpProgress,
+  parseTimetableImportRows,
   planDefaultSlots,
   slotKindLabel,
-  slotLabel
-} from '../../lib/timetable';
-import {
+  slotLabel,
   teacherConstraintLabel,
+  timetableJpRows,
+  timetableLongRows,
+  timetableSlotRows,
   validatePlacement,
   validateTeacherConstraint,
   validateTimeSlot
 } from '../../lib/timetable';
+import { schoolLevelLabel, splitPostalCode } from '../../lib/siasDocuments';
 import { errorMessage } from '../../lib/supabase';
 import type {
   ClassRow,
@@ -92,9 +96,13 @@ interface CellForm {
 
 const KIND_OPTIONS: TimeSlotKind[] = ['kbm', 'upacara', 'istirahat', 'pembiasaan'];
 
+function weekdayLabelText(day: number): string {
+  return WEEKDAY_LABELS[day] ?? `Hari ${day}`;
+}
+
 export function TimetablePanel({ yearId, classes, subjects, teachers, assignments, entries }: Props) {
   const canWrite = useAdminModuleWrite('kurikulum');
-  const { settings, schoolName } = useSchoolSettings();
+  const { settings, schoolName, logoUrl } = useSchoolSettings();
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [slots, timetableEntries, constraints, years] = await Promise.all([
       getTimeSlots(),
@@ -111,6 +119,12 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [genReport, setGenReport] = useState<string[] | null>(null);
+  const [genWarnings, setGenWarnings] = useState<string[]>([]);
+  const [importReport, setImportReport] = useState<{ inserted: number; errors: string[] } | null>(null);
+  const [editingSlot, setEditingSlot] = useState<TimeSlot | null>(null);
+  const [editSlotForm, setEditSlotForm] = useState({ starts: '07:00', ends: '07:40', kind: 'kbm' as TimeSlotKind, label: '', isActive: true });
+  const [editSlotError, setEditSlotError] = useState<string | null>(null);
+  const [excelBusy, setExcelBusy] = useState(false);
   const [cellForm, setCellForm] = useState<CellForm | null>(null);
   const [cellError, setCellError] = useState<string | null>(null);
   const [printTarget, setPrintTarget] = useState<PrintTarget>(null);
@@ -274,6 +288,134 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
     });
   };
 
+  const exportExcel = async () => {
+    if (excelBusy) return;
+    setExcelBusy(true);
+    setActionError(null);
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(timetableLongRows({ slots: yearSlots, entries: yearEntries, names })),
+        'Jadwal'
+      );
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(timetableSlotRows(yearSlots)),
+        'Slot Waktu'
+      );
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(timetableJpRows(requirements, yearEntries, names)),
+        'Rekap JP'
+      );
+      const safeYear = (yearName || 'tahun').replace(/[^\w-]+/g, '-');
+      const fileName = `jadwal-pelajaran-${safeYear}.xlsx`;
+      const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as unknown as ArrayBuffer;
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (caught) {
+      setActionError(`Ekspor Excel gagal dibuat di perangkat ini: ${errorMessage(caught)}`);
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
+  const importExcel = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setExcelBusy(true);
+    setActionError(null);
+    setNotice(null);
+    setImportReport(null);
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!firstSheet) throw new Error('Berkas Excel tidak memiliki lembar kerja.');
+      const aoa = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, { header: 1, defval: '' });
+      const result = parseTimetableImportRows(aoa, {
+        slots: yearSlots,
+        entries: yearEntries,
+        requirements,
+        constraints: yearConstraints,
+        classes: yearClasses.map((c) => ({ id: c.id, name: c.name })),
+        subjects,
+        teachers,
+        names
+      });
+      if (result.planned.length === 0) {
+        setImportReport({ inserted: 0, errors: result.errors });
+        return;
+      }
+      const confirmed = window.confirm(
+        `Impor ${result.planned.length} jadwal dari berkas?${result.errors.length > 0 ? ` ${result.errors.length} baris bermasalah akan dilewati.` : ''}`
+      );
+      if (!confirmed) {
+        setImportReport({ inserted: 0, errors: result.errors });
+        return;
+      }
+      const inserted = await insertTimetableEntries(yearId, result.planned);
+      setNotice(`${inserted} jadwal diimpor dari Excel. Baris bentrok ditolak dan dirinci di bawah.`);
+      setImportReport({ inserted, errors: result.errors });
+      reload();
+    } catch (caught) {
+      setActionError(`Gagal membaca berkas: ${errorMessage(caught)}`);
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
+  const openEditSlot = (slot: TimeSlot) => {
+    setEditSlotError(null);
+    setEditingSlot(slot);
+    setEditSlotForm({
+      starts: slot.starts_at.slice(0, 5),
+      ends: slot.ends_at.slice(0, 5),
+      kind: slot.kind,
+      label: slot.label,
+      isActive: slot.is_active !== false
+    });
+  };
+
+  const saveEditedSlot = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingSlot) return;
+    const invalid = validateTimeSlot({
+      day_of_week: editingSlot.day_of_week,
+      period_number: editingSlot.period_number,
+      starts_at: editSlotForm.starts,
+      ends_at: editSlotForm.ends,
+      label: editSlotForm.label,
+      kind: editSlotForm.kind
+    });
+    if (invalid) {
+      setEditSlotError(invalid);
+      return;
+    }
+    setEditSlotError(null);
+    await run(async () => {
+      await updateTimeSlot(editingSlot.id, {
+        starts_at: editSlotForm.starts,
+        ends_at: editSlotForm.ends,
+        kind: editSlotForm.kind,
+        label: editSlotForm.kind === 'kbm' ? '' : editSlotForm.label.trim(),
+        is_active: editSlotForm.isActive
+      });
+      setEditingSlot(null);
+      setNotice('Slot waktu diperbarui.');
+    });
+  };
+
   const removeSlot = (slot: TimeSlot) => {
     const used = yearEntries.some((e) => e.time_slot_id === slot.id);
     const label = slotLabel(slot);
@@ -336,6 +478,8 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
     setBusy(true);
     setActionError(null);
     setGenReport(null);
+    setGenWarnings([]);
+    setImportReport(null);
     setNotice(null);
     try {
       const result = generateTimetable({
@@ -348,6 +492,7 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
       await deleteTimetableEntriesForYear(yearId);
       const inserted = await insertTimetableEntries(yearId, result.entries);
       reload();
+      setGenWarnings(result.warnings);
       if (result.complete) {
         setNotice(
           `Jadwal otomatis selesai: ${inserted} JP terjadwal bebas bentrok dan sesuai struktur kurikulum.`
@@ -535,6 +680,8 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
       .filter((row): row is { entry: TimetableEntry; slot: TimeSlot } => Boolean(row.slot))
       .sort((a, b) => a.slot.day_of_week - b.slot.day_of_week || a.slot.period_number - b.slot.period_number);
 
+  const kopAddress = splitPostalCode(settings?.address ?? '');
+
   if (loading) return <LoadingState label="Memuat jadwal pelajaran…" />;
   if (!data) return null;
 
@@ -564,6 +711,29 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
             ))}
           </ul>
           <p className="mt-1">Atur sisanya lewat editor grid di bawah setelah kendala diperbaiki.</p>
+        </div>
+      )}
+      {genWarnings.length > 0 && (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">Catatan generator:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {genWarnings.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {importReport && importReport.errors.length > 0 && (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">
+            Impor Excel: {importReport.inserted} jadwal disimpan, {importReport.errors.length} baris bermasalah dilewati:
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {importReport.errors.slice(0, 12).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          {importReport.errors.length > 12 && <p className="mt-1">…dan {importReport.errors.length - 12} baris lain.</p>}
         </div>
       )}
       {conflicts.length > 0 && (
@@ -654,14 +824,24 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
                         )}
                       </span>
                       {canWrite && (
-                        <button
-                          type="button"
-                          aria-label={`Hapus ${slotLabel(s)}`}
-                          className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
-                          onClick={() => removeSlot(s)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <span className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Ubah ${slotLabel(s)}`}
+                            className="rounded-lg p-1.5 text-brand-700 hover:bg-brand-50"
+                            onClick={() => openEditSlot(s)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Hapus ${slotLabel(s)}`}
+                            className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                            onClick={() => removeSlot(s)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </span>
                       )}
                     </li>
                   ))}
@@ -758,10 +938,21 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
             </h2>
             <p className="mt-1 max-w-2xl text-sm text-slate-500">
               Mengisi slot KBM dari penugasan mengajar dan JP struktur kurikulum: tanpa bentrok guru/kelas,
-              dan guru tidak dijadwalkan pada hari libur atau di luar batas jamnya.
+              guru tidak dijadwalkan pada hari libur atau di luar batas jamnya, PJOK hanya hingga jam ke-4,
+              dan IPA/Matematika diutamakan pagi (bila tidak terpenuhi, dilaporkan sebagai catatan).
+              Jadwal juga dapat diunduh/diimpor lewat Excel (kolom Jadwal).
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" loading={excelBusy} disabled={yearEntries.length === 0 && yearSlots.length === 0} onClick={() => void exportExcel()}>
+              <Download className="h-4 w-4" aria-hidden /> Unduh Excel
+            </Button>
+            {canWrite && (
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                <Upload className="h-4 w-4" aria-hidden /> Impor Excel
+                <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" disabled={excelBusy} onChange={(e) => void importExcel(e)} />
+              </label>
+            )}
             {canWrite && (
               <>
                 <Button loading={busy} onClick={() => void generate()}>
@@ -968,6 +1159,56 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
         )}
       </Modal>
 
+      <Modal
+        title={editingSlot ? `Ubah slot — ${slotLabel(editingSlot)}` : 'Ubah slot waktu'}
+        open={editingSlot !== null}
+        onClose={() => setEditingSlot(null)}
+      >
+        {editingSlot && (
+          <form onSubmit={saveEditedSlot} className="space-y-3">
+            <p className="text-sm text-slate-500">
+              Hari dan jam ke- tetap ({weekdayLabelText(editingSlot.day_of_week)} jam ke-{editingSlot.period_number}); yang diubah jam mulai–selesai, jenis, label, dan status aktif.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Mulai">
+                <TextInput type="time" value={editSlotForm.starts} onChange={(e) => setEditSlotForm({ ...editSlotForm, starts: e.target.value })} />
+              </Field>
+              <Field label="Selesai">
+                <TextInput type="time" value={editSlotForm.ends} onChange={(e) => setEditSlotForm({ ...editSlotForm, ends: e.target.value })} />
+              </Field>
+              <Field label="Jenis slot">
+                <SelectInput value={editSlotForm.kind} onChange={(e) => setEditSlotForm({ ...editSlotForm, kind: e.target.value as TimeSlotKind })}>
+                  {KIND_OPTIONS.map((k) => (
+                    <option key={k} value={k}>{slotKindLabel(k)}</option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label={editSlotForm.kind === 'kbm' ? 'Label (opsional)' : 'Label slot tetap'}>
+                <TextInput
+                  value={editSlotForm.label}
+                  onChange={(e) => setEditSlotForm({ ...editSlotForm, label: e.target.value })}
+                  disabled={editSlotForm.kind === 'kbm'}
+                />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={editSlotForm.isActive}
+                onChange={(e) => setEditSlotForm({ ...editSlotForm, isActive: e.target.checked })}
+                className="h-4 w-4"
+              />
+              Slot aktif (dapat diisi pelajaran bila berjenis KBM)
+            </label>
+            {editSlotError && <p role="alert" className="text-sm font-medium text-rose-600">{editSlotError}</p>}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setEditingSlot(null)}>Batal</Button>
+              <Button type="submit" loading={busy}>Simpan perubahan</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
       {printTarget &&
         createPortal(
           <div className="print-sheet-root">
@@ -985,10 +1226,32 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
                 lineHeight: 1.35
               }}
             >
-              <div style={{ textAlign: 'center', borderBottom: '2px double #111', paddingBottom: '2mm' }}>
-                <p style={{ fontWeight: 600, letterSpacing: '0.12em', fontSize: '9pt', textTransform: 'uppercase' }}>Sekolah Menengah Pertama</p>
-                <p style={{ fontWeight: 800, fontSize: '15pt', textTransform: 'uppercase' }}>{schoolName}</p>
-                <p style={{ fontSize: '9pt' }}>{settings?.address ?? ''}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5mm', borderBottom: '2px double #111', paddingBottom: '2mm' }}>
+                {logoUrl && <img src={logoUrl} alt="" style={{ width: '22mm', height: 'auto', objectFit: 'contain' }} />}
+                <div style={{ flex: 1, textAlign: 'center', lineHeight: 1.3 }}>
+                  {schoolLevelLabel(schoolName) && (
+                    <p style={{ fontWeight: 600, letterSpacing: '0.12em', fontSize: '9pt', textTransform: 'uppercase' }}>{schoolLevelLabel(schoolName)}</p>
+                  )}
+                  <p style={{ fontWeight: 800, fontSize: '15pt', textTransform: 'uppercase', lineHeight: 1.2 }}>{schoolName}</p>
+                  {kopAddress.mainAddress && (
+                    <p style={{ fontSize: '8pt', lineHeight: 1.35 }}>Alamat : {kopAddress.mainAddress}</p>
+                  )}
+                  {(kopAddress.postalCode || settings?.phone) && (
+                    <p style={{ fontSize: '8pt', lineHeight: 1.35 }}>
+                      {kopAddress.postalCode ? `Kode Pos ${kopAddress.postalCode}` : ''}
+                      {kopAddress.postalCode && settings?.phone ? '. ' : ''}
+                      {settings?.phone ? `Telp : ${settings.phone}` : ''}
+                    </p>
+                  )}
+                  {(settings?.email || settings?.website) && (
+                    <p style={{ fontSize: '8pt', lineHeight: 1.35 }}>
+                      {settings?.email ? `Email : ${settings.email}` : ''}
+                      {settings?.email && settings?.website ? '   ' : ''}
+                      {settings?.website ? `Website : ${settings.website}` : ''}
+                    </p>
+                  )}
+                </div>
+                {logoUrl && <div style={{ width: '22mm' }} aria-hidden />}
               </div>
               {printTarget.kind === 'kelas' && (
                 <>

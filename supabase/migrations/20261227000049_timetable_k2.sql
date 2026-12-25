@@ -12,6 +12,168 @@
 -- baca staf kurikulum penuh, guru hanya jadwal & kendalanya sendiri.
 -- Siswa/alumni tidak memiliki akun staf sehingga tanpa akses apa pun.
 
+-- 0) Helper akses (definisi ulang aman, sama persis dengan migrasi 048) --
+-- Policy di bawah memanggil can_write_module/can_read_module; definisi ini
+-- ditaruh sebelum policy agar migrasi K2 dapat dijalankan mandiri di
+-- Supabase SQL Editor meskipun migrasi modul akses belum terpasang.
+-- 3a) Kategori staf aktif (prasyarat can_read_module, aman dijalankan ulang) --
+create or replace function public.current_staff_category()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    nullif(auth.jwt() -> 'app_metadata' ->> 'active_category', ''),
+    (select p.staff_category from public.profiles p where p.id = auth.uid() and p.is_active),
+    'guru'
+  );
+$$;
+
+revoke all on function public.current_staff_category() from public, anon;
+grant execute on function public.current_staff_category() to authenticated;
+
+-- 3) Modul kurikulum pada matriks tulis --------------------------------------
+create or replace function public.can_write_module(p_module text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid()
+      and p.is_active
+      and (
+        (p_module = 'settings' and p.role = 'administrator' and coalesce(p.is_super_admin, false))
+        or (
+          p_module <> 'settings'
+          and (
+            p.role = 'administrator'
+            or exists (
+              select 1
+              from (values
+                ('guru', 'presensi'),
+                ('guru', 'studio'),
+                ('wali_kelas', 'presensi'),
+                ('wali_kelas', 'recap'),
+                ('wali_kelas', 'studio'),
+                ('waka_kurikulum', 'academic'),
+                ('waka_kurikulum', 'kurikulum'),
+                ('waka_kurikulum', 'kegiatan'),
+                ('waka_kurikulum', 'presensi'),
+                ('waka_kurikulum', 'recap'),
+                ('waka_kurikulum', 'studio'),
+                ('waka_kurikulum', 'kalender'),
+                ('waka_kesiswaan', 'kegiatan'),
+                ('waka_kesiswaan', 'presensi'),
+                ('waka_kesiswaan', 'recap'),
+                ('waka_kesiswaan', 'sias'),
+                ('waka_kesiswaan', 'studio'),
+                ('wakil_kepala', 'data'),
+                ('wakil_kepala', 'sias'),
+                ('wakil_kepala', 'administrasi'),
+                ('wakil_kepala', 'siproks'),
+                ('wakil_kepala', 'academic'),
+                ('wakil_kepala', 'presensi'),
+                ('wakil_kepala', 'kegiatan'),
+                ('wakil_kepala', 'recap'),
+                ('wakil_kepala', 'studio'),
+                ('wakil_kepala', 'kalender'),
+                ('kepala_sekolah', 'kalender'),
+                ('kepala_tu', 'data'),
+                ('kepala_tu', 'sias'),
+                ('kepala_tu', 'administrasi'),
+                ('kepala_tu', 'studio'),
+                ('kepala_tu', 'kalender'),
+                ('kepala_lab', 'sias'),
+                ('kepala_lab', 'studio'),
+                ('kepala_perpus', 'sias'),
+                ('kepala_perpus', 'studio'),
+                ('operator', 'data'),
+                ('operator', 'administrasi'),
+                ('operator', 'studio'),
+                ('operator', 'kalender'),
+                ('tendik', 'sias'),
+                ('tendik', 'studio'),
+                ('admin', 'data'),
+                ('admin', 'sias'),
+                ('admin', 'administrasi'),
+                ('admin', 'siproks'),
+                ('admin', 'academic'),
+                ('admin', 'kurikulum'),
+                ('admin', 'presensi'),
+                ('admin', 'kegiatan'),
+                ('admin', 'recap'),
+                ('admin', 'studio'),
+                ('admin', 'kalender')
+              ) as v(category, module)
+              where v.category = coalesce(p.staff_category, 'guru')
+                and v.module = p_module
+            )
+          )
+        )
+      )
+  );
+$$;
+
+revoke all on function public.can_write_module(text) from public, anon;
+grant execute on function public.can_write_module(text) to authenticated;
+
+-- 4) Modul kurikulum pada matriks baca ---------------------------------------
+create or replace function public.can_read_module(p_module text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid()
+      and p.is_active
+      and (
+        p.role = 'administrator'
+        or exists (
+          select 1
+          from (values
+            ('wali_kelas', 'administrasi'), ('wali_kelas', 'data'), ('wali_kelas', 'siproks'),
+            ('wali_kelas', 'presensi'), ('wali_kelas', 'recap'), ('wali_kelas', 'studio'), ('wali_kelas', 'kalender'),
+            ('waka_kurikulum', 'administrasi'), ('waka_kurikulum', 'data'), ('waka_kurikulum', 'siproks'),
+            ('waka_kurikulum', 'academic'), ('waka_kurikulum', 'kurikulum'), ('waka_kurikulum', 'presensi'), ('waka_kurikulum', 'kegiatan'),
+            ('waka_kurikulum', 'recap'), ('waka_kurikulum', 'studio'), ('waka_kurikulum', 'kalender'),
+            ('waka_kesiswaan', 'administrasi'), ('waka_kesiswaan', 'data'), ('waka_kesiswaan', 'presensi'),
+            ('waka_kesiswaan', 'kegiatan'), ('waka_kesiswaan', 'recap'), ('waka_kesiswaan', 'sias'),
+            ('waka_kesiswaan', 'siproks'), ('waka_kesiswaan', 'studio'), ('waka_kesiswaan', 'kalender'),
+            ('wakil_kepala', 'administrasi'), ('wakil_kepala', 'data'), ('wakil_kepala', 'sias'),
+            ('wakil_kepala', 'siproks'), ('wakil_kepala', 'academic'), ('wakil_kepala', 'kurikulum'), ('wakil_kepala', 'presensi'),
+            ('wakil_kepala', 'kegiatan'), ('wakil_kepala', 'recap'), ('wakil_kepala', 'studio'), ('wakil_kepala', 'kalender'),
+            ('kepala_sekolah', 'administrasi'), ('kepala_sekolah', 'data'), ('kepala_sekolah', 'sias'),
+            ('kepala_sekolah', 'siproks'), ('kepala_sekolah', 'academic'), ('kepala_sekolah', 'kurikulum'), ('kepala_sekolah', 'presensi'),
+            ('kepala_sekolah', 'kegiatan'), ('kepala_sekolah', 'recap'), ('kepala_sekolah', 'studio'), ('kepala_sekolah', 'kalender'),
+            ('kepala_tu', 'data'), ('kepala_tu', 'sias'), ('kepala_tu', 'siproks'), ('kepala_tu', 'studio'),
+            ('kepala_tu', 'kalender'), ('kepala_tu', 'administrasi'),
+            ('kepala_lab', 'administrasi'), ('kepala_lab', 'data'), ('kepala_lab', 'sias'), ('kepala_lab', 'studio'), ('kepala_lab', 'kalender'),
+            ('kepala_perpus', 'administrasi'), ('kepala_perpus', 'data'), ('kepala_perpus', 'sias'), ('kepala_perpus', 'studio'), ('kepala_perpus', 'kalender'),
+            ('operator', 'data'), ('operator', 'studio'), ('operator', 'kalender'), ('operator', 'administrasi'),
+            ('tendik', 'sias'), ('tendik', 'studio'), ('tendik', 'kalender'), ('tendik', 'administrasi'),
+            ('admin', 'data'), ('admin', 'sias'), ('admin', 'siproks'), ('admin', 'academic'), ('admin', 'kurikulum'), ('admin', 'presensi'),
+            ('admin', 'kegiatan'), ('admin', 'recap'), ('admin', 'studio'), ('admin', 'kalender'), ('admin', 'administrasi')
+          ) as v(category, module)
+          where v.category = public.current_staff_category()
+            and v.module = p_module
+        )
+      )
+  );
+$$;
+
+revoke all on function public.can_read_module(text) from public, anon;
+grant execute on function public.can_read_module(text) to authenticated;
+
 -- 1) Slot waktu ---------------------------------------------------------------
 create table if not exists public.time_slots (
   id               uuid primary key default gen_random_uuid(),

@@ -148,6 +148,37 @@ export function jpProgress(
 }
 
 // ---------------------------------------------------------------------------
+// Aturan jam per mata pelajaran
+// ---------------------------------------------------------------------------
+
+/** PJOK hanya boleh dijadwalkan hingga jam ke- ini. */
+export const PJOK_MAX_PERIOD = 4;
+
+/** IPA/Matematika diprioritaskan pagi: slot sesudah jam ke- ini diberi penalti. */
+export const MORNING_PREFER_MAX_PERIOD = 4;
+
+export function isPjokSubjectName(name: string): boolean {
+  return /pjok|penjas|olahraga/i.test(name);
+}
+
+export function isMorningPreferredSubjectName(name: string): boolean {
+  const n = name.toLowerCase();
+  return (
+    /\bipa\b/.test(n) ||
+    n.includes('ilmu pengetahuan alam') ||
+    n.includes('matematika') ||
+    /\bmtk\b/.test(n)
+  );
+}
+
+function subjectNameOf(
+  names: TimetableNames,
+  subjectId: string
+): string {
+  return names.subjectName?.(subjectId) ?? subjectId;
+}
+
+// ---------------------------------------------------------------------------
 // Kendala guru
 // ---------------------------------------------------------------------------
 
@@ -241,6 +272,12 @@ export function validatePlacement(
   if (!isKbmSlot(ctx.slot)) {
     return `Slot ${slotLabel(ctx.slot)} adalah ${slotKindLabel(ctx.slot.kind).toLowerCase()}, bukan jam pelajaran. Pilih slot KBM lain.`;
   }
+  if (
+    isPjokSubjectName(subjectNameOf(names, candidate.subject_id)) &&
+    ctx.slot.period_number > PJOK_MAX_PERIOD
+  ) {
+    return `PJOK hanya boleh dijadwalkan hingga jam ke-${PJOK_MAX_PERIOD}. ${slotLabel(ctx.slot)} di luar batas itu — pilih jam lebih awal.`;
+  }
   const others = existing.filter((e) => e.id !== candidate.id);
   const classClash = others.find(
     (e) => e.time_slot_id === candidate.time_slot_id && e.class_id === candidate.class_id
@@ -311,6 +348,14 @@ export function detectTimetableConflicts(
     if (!isKbmSlot(slot)) {
       messages.push(
         `${slotLabel(slot)} (${slotKindLabel(slot.kind).toLowerCase()}) terisi ${names.subjectName?.(entry.subject_id) ?? 'pelajaran'} kelas ${names.className?.(entry.class_id) ?? '?'}. Slot non-KBM tidak boleh untuk pelajaran.`
+      );
+    }
+    if (
+      isPjokSubjectName(subjectNameOf(names, entry.subject_id)) &&
+      slot.period_number > PJOK_MAX_PERIOD
+    ) {
+      messages.push(
+        `PJOK kelas ${names.className?.(entry.class_id) ?? '?'} terjadwal ${slotLabel(slot)} — PJOK hanya boleh hingga jam ke-${PJOK_MAX_PERIOD}.`
       );
     }
     const classKey = `${entry.time_slot_id}|${entry.class_id}`;
@@ -420,6 +465,8 @@ export interface UnplacedRequirement {
 export interface GenerateResult {
   entries: PlannedEntry[];
   unplaced: UnplacedRequirement[];
+  /** Catatan prioritas yang tidak sepenuhnya terpenuhi (mis. IPA/Matematika di luar pagi). */
+  warnings: string[];
   complete: boolean;
 }
 
@@ -452,8 +499,11 @@ export function generateTimetable(input: {
       impossible.set(reqIndex, 'JP belum diatur di struktur kurikulum');
       return;
     }
+    const subjectName = subjectNameOf(names, requirement.subjectId);
+    const pjokOnly = isPjokSubjectName(subjectName);
     const feasible = usableSlots.filter(
       (s) =>
+        (!pjokOnly || s.period_number <= PJOK_MAX_PERIOD) &&
         !staticConstraintBlock(requirement.teacherId, s, input.constraints) &&
         !input.constraints.some(
           (c) =>
@@ -467,7 +517,9 @@ export function generateTimetable(input: {
     if (feasible.length < requirement.requiredJp) {
       impossible.set(
         reqIndex,
-        `jam yang tersedia untuk guru ini hanya ${feasible.length} slot, kurang dari kebutuhan ${requirement.requiredJp} JP (kendala guru)`
+        pjokOnly
+          ? `PJOK hanya boleh hingga jam ke-${PJOK_MAX_PERIOD}; slot yang tersedia hanya ${feasible.length}, kurang dari kebutuhan ${requirement.requiredJp} JP`
+          : `jam yang tersedia untuk guru ini hanya ${feasible.length} slot, kurang dari kebutuhan ${requirement.requiredJp} JP (kendala guru)`
       );
       return;
     }
@@ -510,8 +562,13 @@ export function generateTimetable(input: {
         )
           ? 6
           : 0;
+        const morningPenalty = isMorningPreferredSubjectName(
+          subjectNameOf(names, req.subjectId)
+        )
+          ? slot.period_number * 2
+          : 0;
         const score =
-          dayCount * 3 + spreadPenalty + slot.period_number / 100 + rng() * 0.6;
+          dayCount * 3 + spreadPenalty + morningPenalty + slot.period_number / 100 + rng() * 0.6;
         if (score < bestScore) {
           bestScore = score;
           bestSlot = slot;
@@ -570,7 +627,25 @@ export function generateTimetable(input: {
     }
   });
 
-  return { entries: bestEntries, unplaced, complete: unplaced.length === 0 };
+  const usableById = new Map(usableSlots.map((s) => [s.id, s]));
+  const warnings: string[] = [];
+  input.requirements.forEach((requirement) => {
+    const subjectName = subjectNameOf(names, requirement.subjectId);
+    if (!isMorningPreferredSubjectName(subjectName)) return;
+    const lateJp = bestEntries.filter(
+      (e) =>
+        e.class_id === requirement.classId &&
+        e.subject_id === requirement.subjectId &&
+        (usableById.get(e.time_slot_id)?.period_number ?? 0) > MORNING_PREFER_MAX_PERIOD
+    ).length;
+    if (lateJp > 0) {
+      warnings.push(
+        `${subjectName} kelas ${names.className?.(requirement.classId) ?? '?'}: ${lateJp} JP terjadwal sesudah jam ke-${MORNING_PREFER_MAX_PERIOD} — prioritas pagi (IPA/Matematika) tidak terpenuhi penuh.`
+      );
+    }
+  });
+
+  return { entries: bestEntries, unplaced, warnings, complete: unplaced.length === 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -738,4 +813,285 @@ export function teacherConstraintLabel(c: TeacherConstraint): string {
   const base = TEACHER_CONSTRAINT_LABELS[c.kind];
   const day = c.day_of_week === null ? 'semua hari' : weekdayLabel(c.day_of_week);
   return c.kind === 'day_off' ? `${base}: ${day}` : `${base} ${c.value ?? ''} (${day})`;
+}
+
+// ---------------------------------------------------------------------------
+// Excel: baris ekspor dan uraian impor (logika murni; baca/tulis .xlsx di UI)
+// ---------------------------------------------------------------------------
+
+export type TimetableSheetRow = Array<string | number>;
+
+export function timetableLongRows(input: {
+  slots: TimeSlot[];
+  entries: TimetableEntry[];
+  names: TimetableNames;
+}): TimetableSheetRow[] {
+  const slotsById = new Map(input.slots.map((s) => [s.id, s]));
+  const rows: TimetableSheetRow[] = [
+    ['Hari', 'Jam ke-', 'Mulai', 'Selesai', 'Jenis Slot', 'Kelas', 'Mata Pelajaran', 'Guru']
+  ];
+  const sorted = [...input.entries].sort((a, b) => {
+    const sa = slotsById.get(a.time_slot_id);
+    const sb = slotsById.get(b.time_slot_id);
+    const dayA = sa?.day_of_week ?? 99;
+    const dayB = sb?.day_of_week ?? 99;
+    if (dayA !== dayB) return dayA - dayB;
+    const perA = sa?.period_number ?? 99;
+    const perB = sb?.period_number ?? 99;
+    if (perA !== perB) return perA - perB;
+    return (input.names.className?.(a.class_id) ?? '').localeCompare(
+      input.names.className?.(b.class_id) ?? ''
+    );
+  });
+  for (const entry of sorted) {
+    const slot = slotsById.get(entry.time_slot_id);
+    if (!slot) continue;
+    rows.push([
+      weekdayLabel(slot.day_of_week),
+      slot.period_number,
+      slot.starts_at.slice(0, 5),
+      slot.ends_at.slice(0, 5),
+      slotKindLabel(slot.kind),
+      input.names.className?.(entry.class_id) ?? entry.class_id,
+      input.names.subjectName?.(entry.subject_id) ?? entry.subject_id,
+      entry.teacher_id ? (input.names.teacherName?.(entry.teacher_id) ?? '') : ''
+    ]);
+  }
+  return rows;
+}
+
+export function timetableSlotRows(slots: TimeSlot[]): TimetableSheetRow[] {
+  const rows: TimetableSheetRow[] = [
+    ['Hari', 'Jam ke-', 'Mulai', 'Selesai', 'Jenis Slot', 'Label', 'Aktif']
+  ];
+  for (const slot of sortSlots(slots)) {
+    rows.push([
+      weekdayLabel(slot.day_of_week),
+      slot.period_number,
+      slot.starts_at.slice(0, 5),
+      slot.ends_at.slice(0, 5),
+      slotKindLabel(slot.kind),
+      slot.label,
+      slot.is_active === false ? 'Tidak' : 'Ya'
+    ]);
+  }
+  return rows;
+}
+
+export const JP_STATUS_LABELS: Record<JpProgressStatus, string> = {
+  pas: 'Pas',
+  kurang: 'Kurang',
+  lebih: 'Lebih',
+  tanpa_struktur: 'Belum diatur'
+};
+
+export function timetableJpRows(
+  requirements: TimetableRequirement[],
+  entries: TimetableEntry[],
+  names: TimetableNames
+): TimetableSheetRow[] {
+  const rows: TimetableSheetRow[] = [
+    ['Kelas', 'Mata Pelajaran', 'Guru', 'JP Terjadwal', 'JP Struktur', 'Status']
+  ];
+  for (const progress of jpProgress(requirements, entries)) {
+    const req = progress.requirement;
+    rows.push([
+      names.className?.(req.classId) ?? req.classId,
+      names.subjectName?.(req.subjectId) ?? req.subjectId,
+      req.teacherId ? (names.teacherName?.(req.teacherId) ?? '') : 'Belum ditentukan',
+      progress.placedJp,
+      req.requiredJp ?? '-',
+      JP_STATUS_LABELS[progress.status]
+    ]);
+  }
+  return rows;
+}
+
+export interface TimetableImportContext {
+  slots: TimeSlot[];
+  /** Jadwal yang sudah tersimpan untuk tahun ini (baris bentrok ditolak). */
+  entries: TimetableEntry[];
+  requirements: TimetableRequirement[];
+  constraints: TeacherConstraint[];
+  classes: Array<{ id: string; name: string }>;
+  subjects: Array<{ id: string; name: string }>;
+  teachers: Array<{ id: string; full_name: string }>;
+  names?: TimetableNames;
+}
+
+export interface TimetableImportResult {
+  planned: PlannedEntry[];
+  errors: string[];
+}
+
+function normalizeCell(value: unknown): string {
+  return String(value ?? '').trim();
+}
+
+function parseDayCell(value: string): number | null {
+  const text = value.toLowerCase();
+  for (const [day, label] of Object.entries(WEEKDAY_LABELS)) {
+    if (text === label.toLowerCase()) return Number(day);
+  }
+  const numeric = Number(text);
+  return Number.isInteger(numeric) && numeric >= 1 && numeric <= 7 ? numeric : null;
+}
+
+function parsePeriodCell(value: string): number | null {
+  const match = value.match(/\d+/);
+  if (!match) return null;
+  const period = Number(match[0]);
+  return period >= 1 && period <= 20 ? period : null;
+}
+
+function findByName<T extends { name?: string; full_name?: string }>(
+  items: T[],
+  wanted: string,
+  getName: (item: T) => string
+): T | null {
+  const target = wanted.trim().toLowerCase();
+  return items.find((item) => getName(item).trim().toLowerCase() === target) ?? null;
+}
+
+/**
+ * Uraikan baris impor Excel (lembar pertama) menjadi jadwal yang aman disimpan.
+ * Kolom wajib: Hari, Jam ke-, Kelas, Mata Pelajaran; Guru opsional (kosong =
+ * guru penugasan kelas-mapel). Setiap baris melewati validatePlacement yang
+ * sama dengan editor manual; baris bermasalah dilaporkan, tidak disimpan.
+ */
+export function parseTimetableImportRows(
+  rawRows: unknown[][],
+  ctx: TimetableImportContext
+): TimetableImportResult {
+  const errors: string[] = [];
+  const rows = rawRows.map((row) => (Array.isArray(row) ? row : []).map(normalizeCell));
+  const headerIndex = rows.findIndex((row) => {
+    const cells = row.map((c) => c.toLowerCase());
+    return cells.some((c) => c.includes('hari')) && cells.some((c) => c.includes('kelas'));
+  });
+  if (headerIndex < 0) {
+    return {
+      planned: [],
+      errors: [
+        'Baris judul tidak ditemukan. Lembar pertama harus berisi kolom: Hari, Jam ke-, Kelas, Mata Pelajaran, Guru.'
+      ]
+    };
+  }
+  const header = rows[headerIndex].map((c) => c.toLowerCase());
+  const col = {
+    day: header.findIndex((c) => c.includes('hari')),
+    period: header.findIndex((c) => c.includes('jam')),
+    className: header.findIndex((c) => c.includes('kelas') || c.includes('rombel')),
+    subjectName: header.findIndex(
+      (c) => c.includes('mata pelajaran') || c.includes('mapel') || c.includes('pelajaran')
+    ),
+    teacherName: header.findIndex((c) => c.includes('guru') || c.includes('pengampu'))
+  };
+  if (col.day < 0 || col.period < 0 || col.className < 0 || col.subjectName < 0) {
+    return {
+      planned: [],
+      errors: [
+        'Kolom wajib kurang. Sediakan kolom: Hari, Jam ke-, Kelas, Mata Pelajaran (Guru opsional).'
+      ]
+    };
+  }
+
+  const names: TimetableNames = ctx.names ?? {
+    className: (id) => ctx.classes.find((c) => c.id === id)?.name ?? id,
+    subjectName: (id) => ctx.subjects.find((s) => s.id === id)?.name ?? id,
+    teacherName: (id) =>
+      ctx.teachers.find((t) => t.id === id)?.full_name ?? 'Guru?'
+  };
+  const slotsById = new Map(ctx.slots.map((s) => [s.id, s]));
+  const planned: PlannedEntry[] = [];
+  const plannedRows: TimetableEntry[] = [];
+
+  rows.forEach((row, index) => {
+    if (index <= headerIndex) return;
+    if (row.every((c) => c === '')) return;
+    const line = index + 1;
+    const day = parseDayCell(row[col.day] ?? '');
+    const period = parsePeriodCell(row[col.period] ?? '');
+    if (day === null || period === null) {
+      errors.push(`Baris ${line}: hari atau jam ke- tidak terbaca ("${row[col.day]}", "${row[col.period]}").`);
+      return;
+    }
+    const classRow = findByName(ctx.classes, row[col.className] ?? '', (c) => c.name);
+    if (!classRow) {
+      errors.push(`Baris ${line}: kelas "${row[col.className]}" tidak ditemukan.`);
+      return;
+    }
+    const subjectRow = findByName(ctx.subjects, row[col.subjectName] ?? '', (s) => s.name);
+    if (!subjectRow) {
+      errors.push(`Baris ${line}: mata pelajaran "${row[col.subjectName]}" tidak ditemukan.`);
+      return;
+    }
+    const requirement = ctx.requirements.find(
+      (r) => r.classId === classRow.id && r.subjectId === subjectRow.id
+    );
+    const teacherCell = col.teacherName >= 0 ? (row[col.teacherName] ?? '') : '';
+    let teacherId: string | null = requirement?.teacherId ?? null;
+    if (teacherCell !== '') {
+      const teacherRow = findByName(ctx.teachers, teacherCell, (t) => t.full_name);
+      if (!teacherRow) {
+        errors.push(`Baris ${line}: guru "${teacherCell}" tidak ditemukan.`);
+        return;
+      }
+      teacherId = teacherRow.id;
+    }
+    const slot = ctx.slots.find(
+      (s) => s.day_of_week === day && s.period_number === period
+    );
+    if (!slot) {
+      errors.push(
+        `Baris ${line}: slot ${weekdayLabel(day)} jam ke-${period} belum dibuat. Tambahkan slot waktu dulu.`
+      );
+      return;
+    }
+    const candidate = {
+      id: `import-${line}`,
+      time_slot_id: slot.id,
+      class_id: classRow.id,
+      subject_id: subjectRow.id,
+      teacher_id: teacherId
+    };
+    const invalid = validatePlacement(candidate, [...ctx.entries, ...plannedRows], {
+      slot,
+      slotsById,
+      requirements: ctx.requirements,
+      constraints: ctx.constraints,
+      names
+    });
+    if (invalid) {
+      errors.push(`Baris ${line}: ${invalid}`);
+      return;
+    }
+    plannedRows.push({
+      id: candidate.id,
+      academic_year_id: slot.academic_year_id,
+      time_slot_id: slot.id,
+      class_id: classRow.id,
+      subject_id: subjectRow.id,
+      teacher_id: teacherId,
+      teaching_assignment_id:
+        requirement && (requirement.teacherId ?? null) === teacherId
+          ? requirement.assignment.id
+          : null,
+      note: '',
+      created_at: '',
+      updated_at: ''
+    });
+    planned.push({
+      time_slot_id: slot.id,
+      class_id: classRow.id,
+      subject_id: subjectRow.id,
+      teacher_id: teacherId,
+      teaching_assignment_id:
+        requirement && (requirement.teacherId ?? null) === teacherId
+          ? requirement.assignment.id
+          : null
+    });
+  });
+
+  return { planned, errors };
 }
