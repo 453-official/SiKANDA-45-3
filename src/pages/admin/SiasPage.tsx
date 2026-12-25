@@ -12,7 +12,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -489,14 +489,26 @@ export function SiasPage() {
 
           {tab === 'ringkasan' && (
             <div className="space-y-4">
-              <MiniSummaryCard
-                items={[
-                  { label: "Siswa aktif", value: activeStudents },
-                  { label: "Mutasi tahun ini", value: mutationsThisYear },
-                  { label: "Surat bulan ini", value: lettersThisMonth },
-                  { label: "Staf aktif", value: staffActive },
-                ]}
-              />
+              <SummaryPanel>
+                <StorageBar
+                  label="Siswa"
+                  segments={
+                    [
+                    { label: 'Aktif', value: activeStudents, color: '#1e4fd6' },
+                    { label: 'Nonaktif/alumni', value: data.students.length - activeStudents, color: '#94a3b8' },
+                    ]
+                  }
+                />
+                <SummaryRows
+                  rows={
+                    [
+                    { label: 'Mutasi tahun ini', note: year, value: mutationsThisYear },
+                    { label: 'Surat bulan ini', value: lettersThisMonth },
+                    { label: 'Staf aktif', note: `${data.staff.length} tercatat`, value: staffActive },
+                    ]
+                  }
+                />
+              </SummaryPanel>
               <Card>
                 <h2 className="font-semibold text-slate-900">Arsip terbaru</h2>
                 {data.letters.length === 0 ? (

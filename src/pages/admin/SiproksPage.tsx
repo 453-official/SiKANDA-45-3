@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -388,14 +388,26 @@ export function SiproksPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-4">
-          <MiniSummaryCard
-            items={[
-              { label: "Total program", value: programs.length },
-              { label: "Progres rata-rata", value: `${averageProgress(programs)}%` },
-              { label: "Anggaran rencana", value: formatRupiah(summary.planned) },
-              { label: "Serapan anggaran", value: `${summary.percent}%` },
-            ]}
-          />
+          <SummaryPanel>
+            <StorageBar
+              label="Serapan anggaran"
+                formatValue={formatRupiah}
+              segments={
+                [
+                { label: 'Terealisasi', value: summary.realized, color: '#1e4fd6' },
+                { label: 'Belum', value: Math.max(0, summary.planned - summary.realized), color: '#cbd5e1' },
+                ]
+              }
+            />
+            <SummaryRows
+              rows={
+                [
+                { label: 'Total program', note: `${running.length} berjalan/tertunda`, value: programs.length },
+                { label: 'Progres rata-rata', value: `${averageProgress(programs)}%` },
+                ]
+              }
+            />
+          </SummaryPanel>
 
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-2">

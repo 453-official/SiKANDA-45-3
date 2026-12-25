@@ -31,7 +31,7 @@ import {
   NumberField,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -1438,14 +1438,27 @@ export function SiasDocumentsPage() {
 
           {tab === 'dashboard' && (
             <div className="space-y-4">
-              <MiniSummaryCard
-                items={[
-                  { label: "Total dokumen", value: documents.length },
-                  { label: "Surat keluar", value: keluarCount },
-                  { label: "Draft", value: draftCount },
-                  { label: "Diterbitkan", value: issuedCount },
-                ]}
-              />
+              <SummaryPanel>
+                <StorageBar
+                  label="Status dokumen"
+                  segments={
+                    [
+                    { label: 'Diterbitkan', value: issuedCount, color: '#1e4fd6' },
+                    { label: 'Draft', value: draftCount, color: '#94a3b8' },
+                    { label: 'Menunggu', value: documents.filter((d) => workflowStatusOf(d) === 'submitted').length, color: '#d97706' },
+                    { label: 'Batal', value: documents.filter((d) => d.status === 'cancelled').length, color: '#e11d48' },
+                    ]
+                  }
+                />
+                <SummaryRows
+                  rows={
+                    [
+                    { label: 'Total dokumen', value: documents.length },
+                    { label: 'Surat keluar', value: keluarCount },
+                    ]
+                  }
+                />
+              </SummaryPanel>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
                   <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Dokumen terbaru</h2>

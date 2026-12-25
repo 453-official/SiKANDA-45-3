@@ -27,7 +27,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -667,14 +667,31 @@ export function KurikulumPage() {
         <EmptyState title="Belum ada tahun pelajaran" description="Tambahkan tahun pelajaran di menu Data Induk → Tahun Pelajaran." />
       ) : tab === 'rombel' ? (
         <div className="space-y-4">
-          <MiniSummaryCard
-            items={[
-              { label: "Rombel", value: yearClasses.length },
-              { label: "Siswa aktif", value: activeStudentTotal },
-              { label: "Kapasitas", value: totalCapacity },
-              { label: "Melebihi kapasitas", value: [...rosterByClass.values()].filter((roster, index) => {const kelas = yearClasses[index]; return kelas ? rombelStatus(roster.length, effectiveCapacity(kelas)) === 'lebih' : false; }).length },
-            ]}
-          />
+          <SummaryPanel>
+            <StorageBar
+              label="Kapasitas rombel"
+              segments={
+                [
+                { label: 'Terisi', value: activeStudentTotal, color: '#1e4fd6' },
+                { label: 'Sisa kapasitas', value: Math.max(0, totalCapacity - activeStudentTotal), color: '#cbd5e1' },
+                ]
+              }
+            />
+            <SummaryRows
+              rows={
+                [
+                { label: 'Rombel', note: selectedYear?.name ?? '-', value: yearClasses.length },
+                {
+                  label: 'Melebihi kapasitas',
+                  value: [...rosterByClass.values()].filter((roster, index) => {
+                    const kelas = yearClasses[index];
+                    return kelas ? rombelStatus(roster.length, effectiveCapacity(kelas)) === 'lebih' : false;
+                  }).length
+                },
+                ]
+              }
+            />
+          </SummaryPanel>
 
           <Card>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -813,14 +830,25 @@ export function KurikulumPage() {
         />
       ) : (
         <div className="space-y-4">
-          <MiniSummaryCard
-            items={[
-              { label: "Cukup 24–40 JP", value: loadSummary.cukup },
-              { label: "Kurang <24 JP", value: loadSummary.kurang },
-              { label: "Lebih >40 JP", value: loadSummary.lebih },
-              { label: "Penugasan belum ber-JP", value: loadSummary.missing },
-            ]}
-          />
+          <SummaryPanel>
+            <StorageBar
+              label="Beban guru (JP per guru)"
+              segments={
+                [
+                { label: 'Cukup 24–40 JP', value: loadSummary.cukup, color: '#1e4fd6' },
+                { label: 'Kurang <24 JP', value: loadSummary.kurang, color: '#d97706' },
+                { label: 'Lebih >40 JP', value: loadSummary.lebih, color: '#dc2626' },
+                ]
+              }
+            />
+            <SummaryRows
+              rows={
+                [
+                { label: 'Penugasan belum ber-JP', value: loadSummary.missing },
+                ]
+              }
+            />
+          </SummaryPanel>
 
           {/* Struktur kurikulum */}
           <Card>

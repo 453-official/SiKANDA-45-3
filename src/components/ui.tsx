@@ -7,8 +7,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes
 } from 'react';
-import { ArrowRight, LoaderCircle, RefreshCw, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { LoaderCircle, RefreshCw, X } from 'lucide-react';
 
 export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
   return (
@@ -256,43 +255,94 @@ export function StatCard({ label, value, hint }: { label: string; value: string 
   );
 }
 
-export interface MiniSummaryItem {
+export interface StorageBarSegment {
   label: string;
-  value: string | number;
+  value: number;
+  color: string;
 }
 
 /**
- * Kartu kecil di kepala halaman (bukan dashboard): cukup angka inti
- * terpenting sebaris plus tombol menuju dashboard tempat kartu ringkasan
- * besar berada. Masalah khusus halaman tetap ditampilkan sebagai
- * notifikasi tersendiri, bukan sebagai kartu.
+ * Batang horizontal bertumpuk ala indikator penyimpanan HP: satu batang
+ * berisi segmen-segmen proporsi beserta legenda nilai dan persennya.
+ * Dipakai di kepala halaman untuk perbandingan inti halaman itu.
  */
-export function MiniSummaryCard({
-  items,
-  to = '/admin',
-  linkLabel = 'Lihat di Dashboard'
+export function StorageBar({
+  label,
+  segments,
+  formatValue
 }: {
-  items: MiniSummaryItem[];
-  to?: string;
-  linkLabel?: string;
+  label: string;
+  segments: StorageBarSegment[];
+  formatValue?: (value: number) => string;
 }) {
-  if (items.length === 0) return null;
+  const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.value), 0);
+  const fmt = formatValue ?? ((v: number) => v.toLocaleString('id-ID'));
+  const pct = (v: number) => (total > 0 ? Math.round((Math.max(0, v) / total) * 100) : 0);
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/70 bg-white/85 px-3.5 py-2 shadow-card ring-1 ring-brand-950/5 backdrop-blur-xl">
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
-        {items.map((item, index) => (
-          <span key={`${item.label}-${index}`} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{item.label}</span>
-            <span className="text-sm font-bold tabular-nums leading-tight text-brand-950">{item.value}</span>
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+      <div
+        className="mt-2 flex h-[26px] overflow-hidden rounded-full bg-slate-200/70"
+        role="img"
+        aria-label={`${label}: ${segments.map((s) => `${s.label} ${fmt(s.value)} (${pct(s.value)}%)`).join(', ')}`}
+      >
+        {segments.map((seg, i) => (
+          <div
+            key={`${seg.label}-${i}`}
+            style={{ width: `${pct(seg.value)}%`, background: seg.color }}
+            className="h-full shrink-0"
+          />
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {segments.map((seg, i) => (
+          <span key={`${seg.label}-${i}`} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seg.color }} />
+            <span className="text-slate-600">{seg.label}</span>
+            <strong className="font-bold tabular-nums text-brand-950">
+              {fmt(seg.value)} · {pct(seg.value)}%
+            </strong>
           </span>
         ))}
       </div>
-      <Link
-        to={to}
-        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100"
-      >
-        {linkLabel} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-      </Link>
+    </div>
+  );
+}
+
+export interface SummaryRow {
+  label: string;
+  value: string | number;
+  note?: string;
+}
+
+/** Baris angka ringkas di bawah batang horizontal (label kiri, nilai kanan). */
+export function SummaryRows({ rows }: { rows: SummaryRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="divide-y divide-slate-100 border-t border-slate-100">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+          <span className="text-slate-600">
+            {row.label}
+            {row.note && <span className="ml-2 text-xs text-slate-400">{row.note}</span>}
+          </span>
+          <span className="shrink-0 font-heading text-base font-bold tabular-nums text-brand-950">{row.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Panel ringkasan di kepala halaman: batang horizontal bertumpuk
+ * (StorageBar) untuk perbandingan inti halaman ini, dilengkapi baris
+ * angka pelengkap. Kartu ringkasan besar tetap di dashboard; masalah
+ * khusus halaman tetap ditampilkan sebagai notifikasi tersendiri.
+ */
+export function SummaryPanel({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-white/70 bg-white/85 px-4 py-3.5 shadow-card ring-1 ring-brand-950/5 backdrop-blur-xl">
+      <div className="space-y-4">{children}</div>
     </div>
   );
 }

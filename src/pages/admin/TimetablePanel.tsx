@@ -11,7 +11,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput
 } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -687,15 +687,25 @@ export function TimetablePanel({ yearId, classes, subjects, teachers, assignment
 
   return (
     <div className="space-y-4">
-      <MiniSummaryCard
-        items={[
-          { label: "Slot KBM", value: kbmSlotCount },
-          { label: "JP terjadwal", value: filledCount },
-          { label: "Bentrok", value: conflicts.length },
-          { label: "Rombel", value: yearClasses.length },
-          { label: "Mapel sesuai struktur", value: `${selectedClassProgress.filter((p) => p.status === 'pas').length}/${selectedClassProgress.length}` },
-        ]}
-      />
+      <SummaryPanel>
+        <StorageBar
+          label="Keterisian jadwal"
+          segments={
+            [
+            { label: 'Terjadwal', value: filledCount, color: '#1e4fd6' },
+            { label: 'Slot kosong', value: Math.max(0, kbmSlotCount * yearClasses.length - filledCount), color: '#cbd5e1' },
+            ]
+          }
+        />
+        <SummaryRows
+          rows={
+            [
+            { label: 'Jadwal bermasalah', note: conflicts.length > 0 ? 'Periksa di bawah' : 'Tidak ada bentrok', value: conflicts.length },
+            { label: 'Mapel kelas terpilih sesuai struktur', note: selectedClass ? `Kelas ${selectedClass.name}` : undefined, value: `${selectedClassProgress.filter((p) => p.status === 'pas').length}/${selectedClassProgress.length}` },
+            ]
+          }
+        />
+      </SummaryPanel>
 
       <ErrorBanner message={error ?? actionError} />
       {notice && (

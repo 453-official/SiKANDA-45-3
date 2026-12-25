@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -194,13 +194,24 @@ export function LegalReferencesPage() {
         }
       />
 
-        <MiniSummaryCard
-          items={[
-            { label: "Total referensi", value: refs.length },
-            { label: "Berlaku", value: refs.filter((ref) => ref.status === 'berlaku').length },
-            { label: "Perlu diperiksa", value: needsCheck.length },
-          ]}
-        />
+        <SummaryPanel>
+          <StorageBar
+            label="Status referensi"
+            segments={
+              [
+              { label: 'Berlaku', value: refs.filter((r) => r.status === 'berlaku').length, color: '#1e4fd6' },
+              { label: 'Perlu diperiksa', value: needsCheck.length, color: '#d97706' },
+              ]
+            }
+          />
+          <SummaryRows
+            rows={
+              [
+              { label: 'Total referensi', value: refs.length },
+              ]
+            }
+          />
+        </SummaryPanel>
 
       <div className="mb-3 rounded-2xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200 ring-inset">
         <strong>Jangan mengarang nomor peraturan.</strong> Isi nomor, judul, instansi, dan tautan resmi dari JDIH

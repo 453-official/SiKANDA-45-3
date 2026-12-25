@@ -10,7 +10,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput,
   TextareaInput
 } from './ui';
@@ -88,6 +88,7 @@ export function ActivityAgendaPanel({
 
   const sections = useMemo(() => groupAgendaByDate(items), [items]);
   const overlaps = useMemo(() => agendaOverlaps(items), [items]);
+  const overlappedIds = useMemo(() => new Set(overlaps.flatMap(([a, b]) => [a.id, b.id])), [overlaps]);
   const subjectIds = useMemo(() => affectedSubjectIds(items), [items]);
   const subjectName = (id: string | null): string =>
     id ? (subjects.find((item) => item.id === id)?.name ?? 'Mapel') : '';
@@ -205,13 +206,25 @@ export function ActivityAgendaPanel({
         </div>
       </div>
 
-        <MiniSummaryCard
-          items={[
-            { label: "Agenda", value: items.length },
-            { label: "Hari kegiatan", value: sections.length },
-            { label: "Tabrakan waktu", value: overlaps.length },
-          ]}
-        />
+        <SummaryPanel>
+          <StorageBar
+            label="Waktu agenda"
+            segments={
+              [
+              { label: 'Aman', value: Math.max(0, items.length - overlappedIds.size), color: '#1e4fd6' },
+              { label: 'Tabrakan', value: overlappedIds.size, color: '#dc2626' },
+              ]
+            }
+          />
+          <SummaryRows
+            rows={
+              [
+              { label: 'Hari kegiatan', value: sections.length },
+              { label: 'Mapel terdampak', value: subjectIds.length },
+              ]
+            }
+          />
+        </SummaryPanel>
 
       <ErrorBanner message={error} />
 

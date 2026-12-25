@@ -8,7 +8,7 @@ import {
   Field,
   LoadingState,
   SelectInput,
-  MiniSummaryCard
+  StorageBar, SummaryRows, SummaryPanel
 } from './ui';
 import { useAsyncData } from '../hooks/useAsyncData';
 import {
@@ -247,13 +247,25 @@ export function ActivityRecapPanel({ initialActivityId = '' }: { initialActivity
         />
       ) : (
         <div className="mt-4 space-y-5">
-          <MiniSummaryCard
-            items={[
-              { label: "Total peserta", value: recap.totalParticipants },
-              { label: "Tanggal tercatat", value: recap.dates.length },
-              { label: "Sel terisi", value: `${recap.filledCells}/${recap.expectedCells}` },
-            ]}
-          />
+          <SummaryPanel>
+            <StorageBar
+              label="Pengisian presensi"
+              segments={
+                [
+                { label: 'Terisi', value: recap.filledCells, color: '#1e4fd6' },
+                { label: 'Belum dicatat', value: Math.max(0, recap.expectedCells - recap.filledCells), color: '#d97706' },
+                ]
+              }
+            />
+            <SummaryRows
+              rows={
+                [
+                { label: 'Total peserta', value: recap.totalParticipants },
+                { label: 'Tanggal tercatat', value: recap.dates.length },
+                ]
+              }
+            />
+          </SummaryPanel>
 
           <div>
             <h3 className="text-sm font-bold text-slate-800">Per status (seluruh tanggal)</h3>

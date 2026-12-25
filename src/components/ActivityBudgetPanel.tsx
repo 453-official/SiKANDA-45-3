@@ -11,7 +11,7 @@ import {
   LoadingState,
   Modal,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput
 } from './ui';
 import {
@@ -231,13 +231,26 @@ export function ActivityBudgetPanel({
         </div>
       </div>
 
-        <MiniSummaryCard
-          items={[
-            { label: "Rencana", value: formatRupiah(summary.planned) },
-            { label: "Realisasi", value: formatRupiah(summary.realized) },
-            { label: "Sisa anggaran", value: formatRupiah(summary.remaining) },
-          ]}
-        />
+        <SummaryPanel>
+          <StorageBar
+            label="Anggaran"
+              formatValue={formatRupiah}
+            segments={
+              [
+              { label: 'Realisasi', value: summary.realized, color: '#1e4fd6' },
+              { label: 'Sisa', value: Math.max(0, summary.remaining), color: '#cbd5e1' },
+              ]
+            }
+          />
+          <SummaryRows
+            rows={
+              [
+              { label: 'Rencana', value: formatRupiah(summary.planned) },
+              { label: 'Item kebutuhan', value: summary.itemCount },
+              ]
+            }
+          />
+        </SummaryPanel>
 
       {summary.bySource.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, ErrorBanner, InfoBanner, LoadingState, PageHeader, MiniSummaryCard } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBanner, InfoBanner, LoadingState, PageHeader, StorageBar, SummaryRows, SummaryPanel } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { useOnline } from '../../hooks/useOnline';
@@ -87,16 +87,25 @@ export function SyncPage() {
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-5">
-          <MiniSummaryCard
-            to="/teacher"
-            linkLabel="Buka Beranda"
-            items={[
-              { label: "Koneksi", value: online ? 'Online' : 'Offline' },
-              { label: "Antrean", value: data.length },
-              { label: "Terkirim", value: report?.synced ?? 0 },
-              { label: "Gagal", value: report?.failed ?? 0 },
-            ]}
-          />
+          <SummaryPanel>
+            <StorageBar
+              label="Sinkronisasi"
+              segments={
+                [
+                { label: 'Terkirim', value: report?.synced ?? 0, color: '#1e4fd6' },
+                { label: 'Menunggu', value: data.length, color: '#d97706' },
+                { label: 'Gagal', value: report?.failed ?? 0, color: '#dc2626' },
+                ]
+              }
+            />
+            <SummaryRows
+              rows={
+                [
+                { label: 'Koneksi', value: online ? 'Online' : 'Offline' },
+                ]
+              }
+            />
+          </SummaryPanel>
 
           {report && (
             <Card>

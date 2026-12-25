@@ -11,7 +11,7 @@ import {
   Modal,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput,
   TextareaInput
 } from '../../components/ui';
@@ -285,13 +285,24 @@ export function EducationCalendarPage() {
         }
       />
 
-        <MiniSummaryCard
-          items={[
-            { label: "Total agenda", value: rows.length },
-            { label: "Terbit", value: publishedCount },
-            { label: "Draf", value: rows.length - publishedCount },
-          ]}
-        />
+        <SummaryPanel>
+          <StorageBar
+            label="Agenda kalender"
+            segments={
+              [
+              { label: 'Terbit', value: publishedCount, color: '#1e4fd6' },
+              { label: 'Draf', value: Math.max(0, rows.length - publishedCount), color: '#94a3b8' },
+              ]
+            }
+          />
+          <SummaryRows
+            rows={
+              [
+              { label: 'Total agenda', value: rows.length },
+              ]
+            }
+          />
+        </SummaryPanel>
 
       <ErrorBanner message={error} />
       <ErrorBanner message={actionError} />

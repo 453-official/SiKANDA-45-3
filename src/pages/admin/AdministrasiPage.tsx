@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, CalendarDays, ChevronRight, Clock3, FileText, Palette, Scale } from 'lucide-react';
-import { Badge, LoadingState, PageHeader, MiniSummaryCard } from '../../components/ui';
+import { Badge, LoadingState, PageHeader, StorageBar, SummaryRows, SummaryPanel } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { canAccessAdminPath, type AccessSubject } from '../../lib/access';
@@ -72,9 +72,6 @@ export function AdministrasiPage() {
   const activities = data?.activities ?? [];
   const documents = data?.documents ?? [];
   const templates = data?.templates ?? [];
-  const activeActivities = activities.filter(
-    (item) => (item.start_date ?? '') <= today && (!item.end_date || item.end_date >= today)
-  );
   const upcomingActivities = activities
     .filter((item) => (item.start_date ?? '') >= today)
     .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''))
@@ -93,21 +90,48 @@ export function AdministrasiPage() {
       {(canActivities || canDocs) && (
         <div className="mb-5 space-y-2">
           {canActivities && (
-            <MiniSummaryCard
-              items={[
-                { label: "Kegiatan aktif", value: activeActivities.length },
-                { label: "Kegiatan mendatang", value: upcomingActivities.length },
-              ]}
-            />
+            <SummaryPanel>
+              <StorageBar
+                label="Kegiatan"
+                segments={
+                  [
+                  { label: 'Aktif', value: activities.filter((i) => (i.start_date ?? '') <= today && (!i.end_date || i.end_date >= today)).length, color: '#1e4fd6' },
+                  { label: 'Mendatang', value: activities.filter((i) => (i.start_date ?? '') > today).length, color: '#38bdf8' },
+                  { label: 'Selesai', value: activities.filter((i) => i.end_date && i.end_date < today).length, color: '#94a3b8' },
+                  ]
+                }
+              />
+              <SummaryRows
+                rows={
+                  [
+                  { label: 'Total kegiatan', value: activities.length },
+                  ]
+                }
+              />
+            </SummaryPanel>
           )}
           {canDocs && (
-            <MiniSummaryCard
-              items={[
-                { label: "Draft", value: drafts.length },
-                { label: "Menunggu pemeriksaan", value: submitted.length },
-                { label: "Template aktif", value: templates.filter((tpl) => tpl.is_active).length },
-              ]}
-            />
+            <SummaryPanel>
+              <StorageBar
+                label="Status dokumen"
+                segments={
+                  [
+                  { label: 'Diterbitkan', value: documents.filter((d) => d.status === 'issued').length, color: '#1e4fd6' },
+                  { label: 'Draft', value: drafts.length, color: '#94a3b8' },
+                  { label: 'Menunggu', value: submitted.length, color: '#d97706' },
+                  { label: 'Batal', value: documents.filter((d) => d.status === 'cancelled').length, color: '#e11d48' },
+                  ]
+                }
+              />
+              <SummaryRows
+                rows={
+                  [
+                  { label: 'Total dokumen', value: documents.length },
+                  { label: 'Template aktif', value: templates.filter((t) => t.is_active).length },
+                  ]
+                }
+              />
+            </SummaryPanel>
           )}
         </div>
       )}

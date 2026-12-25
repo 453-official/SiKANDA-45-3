@@ -10,7 +10,7 @@ import {
   LoadingState,
   PageHeader,
   SelectInput,
-  MiniSummaryCard,
+  StorageBar, SummaryRows, SummaryPanel,
   TextInput
 } from '../../components/ui';
 import { QrScanner } from '../../components/QrScanner';
@@ -227,13 +227,25 @@ export function AttendanceSessionPage({ sessionType }: { sessionType: SessionTyp
       {loading && <LoadingState />}
       {!loading && data && (
         <div className="space-y-5">
-          <MiniSummaryCard
-            items={[
-              { label: "Jadwal sesi", value: relevantSchedules.length },
-              { label: "Terekam", value: data.records.length },
-              { label: "Terlambat", value: data.records.filter((item) => item.status === 'late').length },
-            ]}
-          />
+          <SummaryPanel>
+            <StorageBar
+              label="Presensi sesi ini"
+              segments={
+                [
+                { label: 'Tepat waktu', value: data.records.length - data.records.filter((i) => i.status === 'late').length, color: '#1e4fd6' },
+                { label: 'Terlambat', value: data.records.filter((i) => i.status === 'late').length, color: '#d97706' },
+                ]
+              }
+            />
+            <SummaryRows
+              rows={
+                [
+                { label: 'Jadwal sesi ini', value: relevantSchedules.length },
+                { label: 'Catatan terekam', value: data.records.length },
+                ]
+              }
+            />
+          </SummaryPanel>
 
           <Card>
             <h2 className="mb-3 font-semibold text-slate-900">Jadwal hari ini</h2>
