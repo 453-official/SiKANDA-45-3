@@ -3,7 +3,8 @@ import { CalendarDays } from 'lucide-react';
 import { Card, EmptyState, PageHeader } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
-import { getAcademicYears, getClasses, getSubjects, getTeacherConstraints, getTimeSlots, getTimetableEntries } from '../../lib/api';
+import { getAcademicYears, getClasses, getSubjects, getTeacherConstraints, getTeacherDutyEntries, getTimeSlots, getTimetableEntries } from '../../lib/api';
+import { formatDisplayDate } from '../../lib/time';
 import { WEEKDAY_LABELS, isKbmSlot, teacherConstraintLabel } from '../../lib/timetable';
 
 /**
@@ -14,15 +15,16 @@ import { WEEKDAY_LABELS, isKbmSlot, teacherConstraintLabel } from '../../lib/tim
 export function JadwalSayaPage() {
   const { profile } = useAuth();
   const { data, loading, error } = useAsyncData(async () => {
-    const [slots, entries, classes, subjects, years, constraints] = await Promise.all([
+    const [slots, entries, classes, subjects, years, constraints, duty] = await Promise.all([
       getTimeSlots(),
       getTimetableEntries(),
       getClasses(),
       getSubjects(),
       getAcademicYears(),
-      getTeacherConstraints().catch(() => [] as Awaited<ReturnType<typeof getTeacherConstraints>>)
+      getTeacherConstraints().catch(() => [] as Awaited<ReturnType<typeof getTeacherConstraints>>),
+      getTeacherDutyEntries().catch(() => [] as Awaited<ReturnType<typeof getTeacherDutyEntries>>)
     ]);
-    return { slots, entries, classes, subjects, years, constraints };
+    return { slots, entries, classes, subjects, years, constraints, duty };
   }, []);
 
   const activeYearId = useMemo(() => {
@@ -107,6 +109,22 @@ export function JadwalSayaPage() {
                 </ul>
               </Card>
             ))
+          )}
+          {(data.duty ?? []).filter((d) => d.teacher_id === profile?.id && d.academic_year_id === activeYearId).length > 0 && (
+            <Card>
+              <h2 className="font-semibold text-slate-900">Piket saya</h2>
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {(data.duty ?? [])
+                  .filter((d) => d.teacher_id === profile?.id && d.academic_year_id === activeYearId)
+                  .sort((a, b) => a.duty_date.localeCompare(b.duty_date))
+                  .map((d) => (
+                    <li key={d.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2">
+                      <span>{formatDisplayDate(d.duty_date)}</span>
+                      <span className="text-slate-600">{d.role}{d.note ? ` · ${d.note}` : ''}</span>
+                    </li>
+                  ))}
+              </ul>
+            </Card>
           )}
           {myConstraints.length > 0 && (
             <Card>

@@ -102,6 +102,31 @@ export interface TeacherConstraint {
   updated_at: string;
 }
 
+/** Satu hari piket guru (peran harian sekolah). */
+export interface TeacherDutyEntry {
+  id: string;
+  academic_year_id: string;
+  duty_date: string;
+  teacher_id: string;
+  role: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Satu siswa piket kebersihan kelas pada tanggal tertentu. */
+export interface ClassDutyEntry {
+  id: string;
+  academic_year_id: string;
+  class_id: string;
+  duty_date: string;
+  student_id: string | null;
+  student_name: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Kewenangan mengampu mapel per guru (untuk penjadwalan & pembagian tugas). */
 export interface TeacherSubject {
   teacher_id: string;

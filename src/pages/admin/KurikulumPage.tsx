@@ -7,6 +7,8 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  ClipboardList,
+  FileSpreadsheet,
   GraduationCap,
   Pencil,
   Plus,
@@ -74,6 +76,8 @@ import {
 import { formatDisplayDate, todayInJakarta } from '../../lib/time';
 import { splitPostalCode } from '../../lib/siasDocuments';
 import { TimetablePanel } from './TimetablePanel';
+import { PiketPanel } from './PiketPanel';
+import { DokumenPanel } from './DokumenPanel';
 import type {
   AcademicYear,
   ClassRow,
@@ -87,7 +91,7 @@ import type {
   TeachingAssignment
 } from '../../lib/types';
 
-type Tab = 'rombel' | 'jam' | 'jadwal';
+type Tab = 'rombel' | 'jam' | 'jadwal' | 'piket' | 'dokumen';
 type PrintTarget = 'rombel' | 'sk' | 'jtm' | null;
 
 interface EntryForm {
@@ -110,7 +114,9 @@ interface RombelForm {
 const TEACHING_TABS: Array<{ id: Tab; label: string; icon: typeof Users }> = [
   { id: 'rombel', label: 'Rombel', icon: Users },
   { id: 'jam', label: 'Jam Mengajar', icon: BookOpen },
-  { id: 'jadwal', label: 'Jadwal Pelajaran', icon: CalendarDays }
+  { id: 'jadwal', label: 'Jadwal Pelajaran', icon: CalendarDays },
+  { id: 'piket', label: 'Piket', icon: ClipboardList },
+  { id: 'dokumen', label: 'Dokumen & Impor', icon: FileSpreadsheet }
 ];
 
 const ROMBEL_STATUS_LABEL: Record<RombelStatus, string> = {
@@ -827,6 +833,17 @@ export function KurikulumPage() {
           teachers={teachers}
           assignments={allAssignments}
           entries={allEntries}
+        />
+      ) : tab === 'piket' ? (
+        <PiketPanel yearId={yearId} classes={allClasses} teachers={teachers} students={allStudents} />
+      ) : tab === 'dokumen' ? (
+        <DokumenPanel
+          yearId={yearId}
+          classes={allClasses}
+          subjects={subjects}
+          teachers={teachers}
+          assignments={allAssignments}
+          reloadAll={reload}
         />
       ) : (
         <div className="space-y-4">

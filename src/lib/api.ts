@@ -46,6 +46,8 @@ import type {
   TeacherConstraint,
   TeacherConstraintKind,
   TeacherSubject,
+  ClassDutyEntry,
+  TeacherDutyEntry,
   TeachingAssignment,
   TimeSlot,
   TimeSlotKind,
@@ -786,6 +788,80 @@ export async function insertTimetableEntries(
     .insert(rows.map((row) => ({ ...row, academic_year_id: academicYearId })));
   if (error) throw new Error(errorMessage(error));
   return rows.length;
+}
+
+// ---------------------------------------------------------------------------
+// Kurikulum K3: piket guru & piket kelas
+// ---------------------------------------------------------------------------
+
+export async function getTeacherDutyEntries(): Promise<TeacherDutyEntry[]> {
+  return unwrap<TeacherDutyEntry[]>(
+    requireSupabase()
+      .from('teacher_duty_entries')
+      .select('*')
+      .order('duty_date', { ascending: true })
+  );
+}
+
+export async function insertTeacherDutyEntries(
+  rows: Array<{ academic_year_id: string; duty_date: string; teacher_id: string; role: string; note: string }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const { error } = await requireSupabase().from('teacher_duty_entries').insert(rows);
+  if (error) throw new Error(errorMessage(error));
+  return rows.length;
+}
+
+export async function updateTeacherDutyEntry(
+  id: string,
+  input: { teacher_id: string; role?: string; note?: string }
+): Promise<void> {
+  const { error } = await requireSupabase().from('teacher_duty_entries').update(input).eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteTeacherDutyEntry(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('teacher_duty_entries').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function getClassDutyEntries(): Promise<ClassDutyEntry[]> {
+  return unwrap<ClassDutyEntry[]>(
+    requireSupabase()
+      .from('class_duty_entries')
+      .select('*')
+      .order('duty_date', { ascending: true })
+  );
+}
+
+export async function insertClassDutyEntries(
+  rows: Array<{
+    academic_year_id: string;
+    class_id: string;
+    duty_date: string;
+    student_id: string | null;
+    student_name: string;
+    note: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const { error } = await requireSupabase().from('class_duty_entries').insert(rows);
+  if (error) throw new Error(errorMessage(error));
+  return rows.length;
+}
+
+export async function deleteClassDutyEntriesForClass(academicYearId: string, classId: string): Promise<void> {
+  const { error } = await requireSupabase()
+    .from('class_duty_entries')
+    .delete()
+    .eq('academic_year_id', academicYearId)
+    .eq('class_id', classId);
+  if (error) throw new Error(errorMessage(error));
+}
+
+export async function deleteClassDutyEntry(id: string): Promise<void> {
+  const { error } = await requireSupabase().from('class_duty_entries').delete().eq('id', id);
+  if (error) throw new Error(errorMessage(error));
 }
 
 export async function getTeacherConstraints(): Promise<TeacherConstraint[]> {
